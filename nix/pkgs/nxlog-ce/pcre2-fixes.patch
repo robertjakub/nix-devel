@@ -1,0 +1,242 @@
+diff --git a/pcre-compat/pcre.h b/pcre-compat/pcre.h
+new file mode 100644
+index 0000000..6eefbc4
+--- /dev/null
++++ b/pcre-compat/pcre.h
+@@ -0,0 +1,181 @@
++/*
++ * PCRE1 API compatibility header implemented on top of PCRE2 (8-bit).
++ *
++ * Lets NXLog CE sources that call the legacy pcre_* API build against
++ * PCRE2, which is the only PCRE variant still packaged in nixpkgs.
++ *
++ * Compiled patterns are pcre2_code objects and must not be byte-copied.
++ * Use pcre_copy() (refcounted) to clone and nx_pcre_pool_cleanup() to
++ * release pool-owned patterns.
++ */
++
++#ifndef NX_PCRE1_COMPAT_H
++#define NX_PCRE1_COMPAT_H
++
++#ifndef PCRE2_CODE_UNIT_WIDTH
++#define PCRE2_CODE_UNIT_WIDTH 8
++#endif
++
++#include <pcre2.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <apr_pools.h>
++
++typedef pcre2_code pcre;
++
++#define PCRE_CASELESS   PCRE2_CASELESS
++#define PCRE_DOTALL     PCRE2_DOTALL
++#define PCRE_MULTILINE  PCRE2_MULTILINE
++
++/* pcre_fullinfo() "what" selectors (PCRE1 values are not needed, only distinct) */
++#define PCRE_INFO_SIZE            1001
++#define PCRE_INFO_CAPTURECOUNT    1002
++#define PCRE_INFO_NAMECOUNT       1003
++#define PCRE_INFO_NAMETABLE       1004
++#define PCRE_INFO_NAMEENTRYSIZE   1005
++
++/* Error codes. Values with no PCRE2 counterpart get private, unused values. */
++#define PCRE_ERROR_NOMATCH         PCRE2_ERROR_NOMATCH
++#define PCRE_ERROR_PARTIAL         PCRE2_ERROR_PARTIAL
++#define PCRE_ERROR_NULL            PCRE2_ERROR_NULL
++#define PCRE_ERROR_BADOPTION       PCRE2_ERROR_BADOPTION
++#define PCRE_ERROR_BADMAGIC        PCRE2_ERROR_BADMAGIC
++#define PCRE_ERROR_INTERNAL        PCRE2_ERROR_INTERNAL
++#define PCRE_ERROR_NOMEMORY        PCRE2_ERROR_NOMEMORY
++#define PCRE_ERROR_MATCHLIMIT      PCRE2_ERROR_MATCHLIMIT
++#define PCRE_ERROR_BADUTF8         PCRE2_ERROR_UTF8_ERR1
++#define PCRE_ERROR_BADUTF8_OFFSET  PCRE2_ERROR_BADUTFOFFSET
++#define PCRE_ERROR_UNKNOWN_NODE    (-1000)
++#define PCRE_ERROR_BADPARTIAL      (-1001)
++#define PCRE_ERROR_BADCOUNT        (-1002)
++
++static __thread char nx_pcre_errbuf[256];
++
++static inline pcre *pcre_compile(const char *pattern, int options,
++				 const char **errptr, int *erroffset,
++				 const unsigned char *tables)
++{
++    int errcode = 0;
++    PCRE2_SIZE offset = 0;
++    pcre2_code *code;
++
++    (void) tables;
++    code = pcre2_compile((PCRE2_SPTR) pattern, PCRE2_ZERO_TERMINATED,
++			 (uint32_t) options, &errcode, &offset, NULL);
++    if ( code == NULL )
++    {
++	if ( erroffset != NULL )
++	{
++	    *erroffset = (int) offset;
++	}
++	if ( errptr != NULL )
++	{
++	    pcre2_get_error_message(errcode, (PCRE2_UCHAR *) nx_pcre_errbuf,
++				    sizeof(nx_pcre_errbuf));
++	    *errptr = nx_pcre_errbuf;
++	}
++    }
++    return code;
++}
++
++static inline int pcre_fullinfo(const pcre *code, const void *extra,
++				int what, void *where)
++{
++    uint32_t v = 0;
++    int rc;
++
++    (void) extra;
++    switch ( what )
++    {
++	case PCRE_INFO_SIZE:
++	    /* PCRE2 does not expose the compiled size; callers only need it > 0. */
++	    *(size_t *) where = sizeof(void *);
++	    return 0;
++	case PCRE_INFO_NAMETABLE:
++	    return pcre2_pattern_info(code, PCRE2_INFO_NAMETABLE, where);
++	case PCRE_INFO_CAPTURECOUNT:
++	    rc = pcre2_pattern_info(code, PCRE2_INFO_CAPTURECOUNT, &v);
++	    break;
++	case PCRE_INFO_NAMECOUNT:
++	    rc = pcre2_pattern_info(code, PCRE2_INFO_NAMECOUNT, &v);
++	    break;
++	case PCRE_INFO_NAMEENTRYSIZE:
++	    rc = pcre2_pattern_info(code, PCRE2_INFO_NAMEENTRYSIZE, &v);
++	    break;
++	default:
++	    return PCRE_ERROR_BADOPTION;
++    }
++    if ( rc == 0 )
++    {
++	*(int *) where = (int) v;
++    }
++    return rc;
++}
++
++/*
++ * ovector receives 2 ints per group (start, end), -1 for unset groups.
++ * ovecsize is in ints, as in PCRE1 (3 ints per group are reserved).
++ * Return value follows PCRE1: highest matched group + 1, 0 if the
++ * ovector was too small, negative error code otherwise.
++ */
++static inline int pcre_exec(const pcre *code, const void *extra,
++			    const char *subject, int length, int startoffset,
++			    int options, int *ovector, int ovecsize)
++{
++    pcre2_match_data *md;
++    const PCRE2_SIZE *ov;
++    uint32_t count, i;
++    int pairs = ovecsize / 3;
++    int rc;
++
++    (void) extra;
++    md = pcre2_match_data_create(pairs > 0 ? (uint32_t) pairs : 1, NULL);
++    if ( md == NULL )
++    {
++	return PCRE_ERROR_NOMEMORY;
++    }
++
++    rc = pcre2_match(code, (PCRE2_SPTR) subject, (PCRE2_SIZE) length,
++		     (PCRE2_SIZE) startoffset, (uint32_t) options, md, NULL);
++
++    if ( rc >= 0 )
++    {
++	ov = pcre2_get_ovector_pointer(md);
++	count = pcre2_get_ovector_count(md);
++	if ( count > (uint32_t) pairs )
++	{
++	    count = (uint32_t) pairs;
++	}
++	for ( i = 0; i < count; i++ )
++	{
++	    ovector[i * 2] = (ov[i * 2] == PCRE2_UNSET) ? -1 : (int) ov[i * 2];
++	    ovector[i * 2 + 1] = (ov[i * 2 + 1] == PCRE2_UNSET) ? -1 : (int) ov[i * 2 + 1];
++	}
++    }
++
++    pcre2_match_data_free(md);
++    return rc;
++}
++
++static inline void pcre_free(void *code)
++{
++    if ( code != NULL )
++    {
++	pcre2_code_free((pcre2_code *) code);
++    }
++}
++
++/* Refcounted clone of a compiled pattern. Free each copy with pcre_free(). */
++static inline pcre *pcre_copy(const pcre *code)
++{
++    return pcre2_code_copy(code);
++}
++
++/* apr_pool cleanup callback: releases a pattern owned by a pool. */
++static inline apr_status_t nx_pcre_pool_cleanup(void *code)
++{
++    pcre_free(code);
++    return APR_SUCCESS;
++}
++
++#endif /* NX_PCRE1_COMPAT_H */
+diff --git a/src/common/expr.c b/src/common/expr.c
+index d6f8630..143d354 100644
+--- a/src/common/expr.c
++++ b/src/common/expr.c
+@@ -2342,9 +2342,8 @@ nx_expr_t *nx_expr_new_regexp(nx_expr_parser_t *parser,
+ 		  NX_EXPR_MAX_CAPTURED_FIELDS);
+     }
+ 
+-    tmppcre = apr_palloc(parser->pool, (apr_size_t) size);
+-    memcpy(tmppcre, regexp, (apr_size_t) size);
+-    pcre_free(regexp);
++    tmppcre = regexp;
++    apr_pool_cleanup_register(parser->pool, tmppcre, nx_pcre_pool_cleanup, apr_pool_cleanup_null);
+ 
+     expr = apr_pcalloc(parser->pool, sizeof(nx_expr_t));
+ 
+diff --git a/src/common/value.c b/src/common/value.c
+index c56a23a..030f84b 100644
+--- a/src/common/value.c
++++ b/src/common/value.c
+@@ -146,8 +146,8 @@ nx_value_t *nx_value_clone(nx_value_t *dst, const nx_value_t *value)
+ 		break;    
+ 	    case NX_VALUE_TYPE_REGEXP:
+ 		ASSERT(value->regexp.pcre_size > 0);
+-		retval->regexp.pcre = malloc(value->regexp.pcre_size);
+-		memcpy(retval->regexp.pcre, value->regexp.pcre, value->regexp.pcre_size);
++		retval->regexp.pcre = pcre_copy(value->regexp.pcre);
++		ASSERT(retval->regexp.pcre != NULL);
+ 		retval->regexp.pcre_size = value->regexp.pcre_size;
+ 		retval->regexp.str = strdup(value->regexp.str);
+ 		if ( value->regexp.replacement == NULL )
+diff --git a/src/modules/processor/pattern/patterndb.c b/src/modules/processor/pattern/patterndb.c
+index 4cec732..c5de6c3 100644
+--- a/src/modules/processor/pattern/patterndb.c
++++ b/src/modules/processor/pattern/patterndb.c
+@@ -146,9 +146,8 @@ static void nx_pattern_matchfield_compile(apr_pool_t *pool,
+ 
+     ASSERT(size > 0);
+     ASSERT(pool != NULL);
+-    tmppcre = apr_palloc(pool, (apr_size_t) size);
+-    memcpy(tmppcre, matchfield->regexp, (apr_size_t) size);
+-    pcre_free(matchfield->regexp);
++    tmppcre = matchfield->regexp;
++    apr_pool_cleanup_register(pool, tmppcre, nx_pcre_pool_cleanup, apr_pool_cleanup_null);
+     matchfield->regexp = tmppcre;
+     //TODO: use pcre_study for further speed optimization
+ }
+@@ -239,7 +238,6 @@ void nx_pattern_add_matchfield(apr_pool_t *pool,
+ 	rc = pcre_fullinfo(matchfield->regexp, NULL, PCRE_INFO_CAPTURECOUNT, &cnt); 
+ 	if ( rc < 0 )
+ 	{
+-	    pcre_free(matchfield->regexp);
+ 	    throw_msg("failed to get captured count");
+ 	}
+ 	if ( capturedcnt != cnt )

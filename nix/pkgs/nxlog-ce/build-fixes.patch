@@ -1,0 +1,55 @@
+diff --git a/configure.in b/configure.in
+index 0894dfb..cd4bbea 100644
+--- a/configure.in
++++ b/configure.in
+@@ -431,6 +431,10 @@ AC_SUBST(NX_MODULEDIR)
+ AC_SUBST(NX_CACHEDIR)
+ AC_SUBST(NX_PIDFILE)
+ AC_SUBST(NX_CONFIGFILE)
++# Modules link against the core helper library (see src/modules/*/Makefile.am).
++# Nothing set LIBNX before, so -no-undefined failed on macOS. libtool ignores the
++# dependency_libs of convenience libraries, so PCRE_LIBS must be listed here too.
++LIBNX='$(top_builddir)/src/common/libnx.la $(PCRE_LIBS)'
+ AC_SUBST(LIBNX)
+ AC_SUBST(LIBSSL)
+ AC_SUBST(LIBICONV)
+diff --git a/src/modules/extension/grok/Makefile.am b/src/modules/extension/grok/Makefile.am
+index 9361502..38379a6 100644
+--- a/src/modules/extension/grok/Makefile.am
++++ b/src/modules/extension/grok/Makefile.am
+@@ -2,7 +2,7 @@ xm_grok_LTLIBRARIES     = xm_grok.la
+ xm_grok_la_SOURCES	= xm_grok.c xm_grok.h grok.c grok.h xm_grok_funcproc_cb.c $(xm_grok_la_BUILTSOURCES)
+ xm_grok_la_LDFLAGS	= -module -no-undefined -avoid-version
+ xm_grokdir		= $(NX_MODULEDIR)/extension
+-xm_grok_la_LIBADD	= $(LIBNX) $(PCRE_LIBS) $(top_builddir)/src/common/libnx_la-filepath.lo
++xm_grok_la_LIBADD	= $(LIBNX) $(PCRE_LIBS)
+ xm_grok_CFLAGS		= $(PCRE_CFLAGS)
+ 
+ xm_grok_la_BUILTSOURCES		= expr-xm_grok-funcproc.c expr-xm_grok-funcproc.h
+diff --git a/src/modules/input/file/Makefile.am b/src/modules/input/file/Makefile.am
+index b9c28fa..64d6f22 100644
+--- a/src/modules/input/file/Makefile.am
++++ b/src/modules/input/file/Makefile.am
+@@ -1,7 +1,7 @@
+ im_file_LTLIBRARIES	= im_file.la
+ im_file_la_SOURCES	= im_file.c im_file.h im_file_funcproc_cb.c $(im_file_la_BUILTSOURCES)
+ im_file_la_LDFLAGS	= -module -no-undefined -avoid-version
+-im_file_la_LIBADD	= $(LIBNX) $(top_builddir)/src/common/libnx_la-filepath.lo
++im_file_la_LIBADD	= $(LIBNX)
+ im_filedir		= $(NX_MODULEDIR)/input
+ 
+ im_file_la_BUILTSOURCES = expr-im_file-funcproc.c expr-im_file-funcproc.h
+diff --git a/src/modules/input/pipe/Makefile.am b/src/modules/input/pipe/Makefile.am
+index 7434371..0145ff5 100644
+--- a/src/modules/input/pipe/Makefile.am
++++ b/src/modules/input/pipe/Makefile.am
+@@ -3,7 +3,7 @@ if BUILD_IM_PIPE
+ im_pipe_LTLIBRARIES	= im_pipe.la
+ im_pipe_la_SOURCES	= im_pipe.c
+ im_pipe_la_LDFLAGS	= -module -no-undefined -avoid-version
+-im_pipe_la_LIBADD	= $(LIBNX) $(top_builddir)/src/common/libnx_la-fileperms.lo
++im_pipe_la_LIBADD	= $(LIBNX)
+ im_pipedir		= $(NX_MODULEDIR)/input
+ 
+ endif
+\ No newline at end of file

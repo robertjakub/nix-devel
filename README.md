@@ -1,6 +1,6 @@
 # nix-devel
 
-oom's Nix playground: packages and NixOS modules for Checkmate and Traefik Proxy Admin.
+oom's Nix playground: packages and NixOS modules.
 
 ## Import the flake
 
