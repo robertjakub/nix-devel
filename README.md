@@ -51,9 +51,18 @@ Or through the overlay, which exposes them under `pkgs.dev`:
 | `traefik-proxy-admin` | `services.dev.traefik-proxy-admin` | [docs/traefik-proxy-admin.md](docs/traefik-proxy-admin.md) |
 | `nxlog-ce` | `services.dev.nxlog-ce` | [docs/nxlog-ce.md](docs/nxlog-ce.md) |
 | `passcore` (Linux only) | `services.dev.passcore` | [docs/passcore.md](docs/passcore.md) |
+| `inbuxa-server` | `services.dev.inbuxa-server` | [docs/inbuxa-server.md](docs/inbuxa-server.md) |
+| `inbuxa-admin` | `services.dev.inbuxa-admin` | [docs/inbuxa-admin.md](docs/inbuxa-admin.md) |
+| `inbuxa-webmail` | `services.dev.inbuxa-webmail` | [docs/inbuxa-webmail.md](docs/inbuxa-webmail.md) |
+| `inbuxa-cli` | none (CLI) | [docs/inbuxa-cli.md](docs/inbuxa-cli.md) |
 | `xcc` | none (build tool) | [docs/xcc.md](docs/xcc.md) |
+| `apfel` (macOS only) | none (CLI) | [docs/apfel.md](docs/apfel.md) |
 
 `xcc` is the XML parser generator that the `nxlog-ce` build uses. It is packaged on its own so other derivations can use it too.
+
+The `inbuxa-*` packages come from the inbuxa mail stack (server, admin console, webmail, CLI). The server, admin and webmail each have a NixOS module; the CLI is a plain binary.
+
+`apfel` builds [Arthur-Ficial/apfel](https://github.com/Arthur-Ficial/apfel) from source. It needs an Apple Silicon Mac with macOS 26+ and Apple Intelligence, and it uses the host Command Line Tools rather than a Nix toolchain, so it is impure by design.
 
 ## Build a package
 
@@ -64,6 +73,11 @@ nix build .#traefik-proxy-admin
 nix build .#nxlog-ce
 nix build .#xcc
 nix build .#passcore   # Linux only
+nix build .#inbuxa-server
+nix build .#inbuxa-admin
+nix build .#inbuxa-webmail
+nix build .#inbuxa-cli
+nix build .#apfel      # aarch64-darwin only
 ```
 
 ## Checks

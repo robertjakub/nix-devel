@@ -30,6 +30,25 @@
         dev = import ./nix/pkgs { pkgs = final; };
       };
 
+      apps = forAllSystems ({ pkgs, ... }:
+        let
+          app = description: drv: {
+            type = "app";
+            program = pkgs.lib.getExe drv;
+            meta.description = description;
+          };
+        in
+        {
+          inbuxa-update = app "Bump inbuxa-* packages to newer upstream tags and repair their hashes"
+            (import ./nix/apps/inbuxa.nix { inherit pkgs; });
+          checkmate-update = app "Bump checkmate-server and checkmate-capture and repair their hashes"
+            (import ./nix/apps/checkmate.nix { inherit pkgs; });
+          traefik-proxy-admin-update = app "Bump traefik-proxy-admin and repair its hashes"
+            (import ./nix/apps/traefik-proxy-admin.nix { inherit pkgs; });
+          pkgs-update = app "Bump xcc, apfel, future-cyan-hyprcursor, passcore and repair their hashes (nxlog-ce: check only)"
+            (import ./nix/apps/pkgs.nix { inherit pkgs; });
+        });
+
       devShells = forAllSystems ({ pkgs, ... }: {
         default = pkgs.mkShell {
           packages = with pkgs; [
