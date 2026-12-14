@@ -100,6 +100,12 @@ stdenv.mkDerivation (finalAttrs: {
     libiconv
   ];
 
+  # libtool writes a .la text file next to every module. The loader needs only
+  # the .so, and dlopen fails on the .la files, so drop them.
+  postFixup = ''
+    find $out/libexec/nxlog -name '*.la' -delete
+  '';
+
   # The upstream tree ships its own configure.in and VERSION; regenerate via autoreconf.
   configureFlags = [
     "--sysconfdir=/etc"
