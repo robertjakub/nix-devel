@@ -1,0 +1,107 @@
+[
+  {
+    "pname": "Microsoft.Extensions.DependencyInjection.Abstractions",
+    "version": "5.0.0",
+    "hash": "sha256-0sfuxZ07HsMZJpKatDrW6I671uJBYWsUgAyoDZA2n50="
+  },
+  {
+    "pname": "Microsoft.Extensions.Logging.Abstractions",
+    "version": "5.0.0",
+    "hash": "sha256-jJtcchUS8Spt/GddcDtWa4lN1RAVQ2sxDnu1cgwa6vs="
+  },
+  {
+    "pname": "Microsoft.Extensions.Options",
+    "version": "5.0.0",
+    "hash": "sha256-Xq2JIa2Rg9vnLnZ75k4ydyT4j2A+G6UUx6iDc959teU="
+  },
+  {
+    "pname": "Microsoft.Extensions.Primitives",
+    "version": "5.0.0",
+    "hash": "sha256-pj1BdHlmYm5HZifp/yB3lwDkdw0/jcIF0vYg6O1kmGs="
+  },
+  {
+    "pname": "Microsoft.NETCore.Platforms",
+    "version": "5.0.0",
+    "hash": "sha256-LIcg1StDcQLPOABp4JRXIs837d7z0ia6+++3SF3jl1c="
+  },
+  {
+    "pname": "Microsoft.TypeScript.MSBuild",
+    "version": "4.6.4",
+    "hash": "sha256-+DWjeMREumvUQ2NslElHtiMotprBYpc6yUa47CC9hTE="
+  },
+  {
+    "pname": "Microsoft.Win32.SystemEvents",
+    "version": "5.0.0",
+    "hash": "sha256-mGUKg+bmB5sE/DCwsTwCsbe00MCwpgxsVW3nCtQiSmo="
+  },
+  {
+    "pname": "Novell.Directory.Ldap.NETStandard",
+    "version": "3.6.0",
+    "hash": "sha256-gXJimDjCeWzBOdrVBm/OTyHPcA5i+Q+/HqK6ZatiYrA="
+  },
+  {
+    "pname": "SimpleBase",
+    "version": "3.0.2",
+    "hash": "sha256-QIWmMpDCLdFrizp1FVw2gxnWYyu3bDxQ2kjPPV3ibYE="
+  },
+  {
+    "pname": "System.Configuration.ConfigurationManager",
+    "version": "5.0.0",
+    "hash": "sha256-8+RQnXOmPZtcvaJ0L8gMSt4wwdpozuqkAln9qpf61SI="
+  },
+  {
+    "pname": "System.DirectoryServices",
+    "version": "5.0.0",
+    "hash": "sha256-kZ9NemHJbZboZ4nhZOqS8GVZHkd8h6kbsb/jjaf/tLY="
+  },
+  {
+    "pname": "System.DirectoryServices.AccountManagement",
+    "version": "5.0.0",
+    "hash": "sha256-jMHhEortu1zISfPYN5VLLi2/1RmHZFWln7Ie88cINOg="
+  },
+  {
+    "pname": "System.DirectoryServices.Protocols",
+    "version": "5.0.0",
+    "hash": "sha256-077ZX/Wn6B8rsRwSSn2ahMwXlknJK3ErC6MFUemtRbk="
+  },
+  {
+    "pname": "System.Drawing.Common",
+    "version": "5.0.0",
+    "hash": "sha256-8PgFBZ3Agd+UI9IMxr4fRIW8IA1hqCl15nqlLTJETzk="
+  },
+  {
+    "pname": "System.IO.FileSystem.AccessControl",
+    "version": "5.0.0",
+    "hash": "sha256-c9MlDKJfj63YRvl7brRBNs59olrmbL+G1A6oTS8ytEc="
+  },
+  {
+    "pname": "System.Security.Cryptography.ProtectedData",
+    "version": "5.0.0",
+    "hash": "sha256-K3TEOJ93azzLMiitzYdhJHrBfRvqoUa5bl44VSTLAUs="
+  },
+  {
+    "pname": "System.Security.Permissions",
+    "version": "5.0.0",
+    "hash": "sha256-BI1Js3L4R32UkKOLMTAVpXzGlQ27m+oaYHSV3J+iQfc="
+  },
+  {
+    "pname": "System.Windows.Extensions",
+    "version": "5.0.0",
+    "hash": "sha256-fzWnaRBCDuoq3hQsGIi0PvCEJN7yGaaJvlU6pq4052A="
+  },
+  {
+    "pname": "Unosquare.Swan",
+    "version": "3.0.0",
+    "hash": "sha256-kZrTq3hC/+f6zhfniM/3CB2FMV9JG+BIiOrpQWA5Sgw="
+  },
+  {
+    "pname": "Unosquare.Swan.Lite",
+    "version": "3.0.0",
+    "hash": "sha256-b7MzbD6WKXeH5rJtSKs02uWJF/kt0CHVx9Gpyk4x1j8="
+  },
+  {
+    "pname": "zxcvbn-core",
+    "version": "7.0.92",
+    "hash": "sha256-/bGxOmwzVKGIszOTnY0SwUMCiZc2BbzXtPoj9YcFcd0="
+  }
+]

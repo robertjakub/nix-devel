@@ -13,4 +13,6 @@ in
   inherit xcc;
 
   nxlog-ce = pkgs.callPackage ./nxlog-ce/package.nix { inherit xcc; };
+
+  passcore = pkgs.callPackage ./passcore/package.nix { };
 }
