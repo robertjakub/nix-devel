@@ -49,6 +49,10 @@ Or through the overlay, which exposes them under `pkgs.dev`:
 | `checkmate-server` | `services.dev.checkmate-server` | [docs/checkmate-server.md](docs/checkmate-server.md) |
 | `checkmate-capture` | `services.dev.checkmate-capture` | [docs/checkmate-capture.md](docs/checkmate-capture.md) |
 | `traefik-proxy-admin` | `services.dev.traefik-proxy-admin` | [docs/traefik-proxy-admin.md](docs/traefik-proxy-admin.md) |
+| `nxlog-ce` | `services.dev.nxlog-ce` | [docs/nxlog-ce.md](docs/nxlog-ce.md) |
+| `xcc` | none (build tool) | [docs/xcc.md](docs/xcc.md) |
+
+`xcc` is the XML parser generator that the `nxlog-ce` build uses. It is packaged on its own so other derivations can use it too.
 
 ## Build a package
 
@@ -56,6 +60,8 @@ Or through the overlay, which exposes them under `pkgs.dev`:
 nix build .#checkmate-server
 nix build .#checkmate-capture
 nix build .#traefik-proxy-admin
+nix build .#nxlog-ce
+nix build .#xcc
 ```
 
 ## Checks

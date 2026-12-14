@@ -4,4 +4,6 @@
   checkmate-capture = import ./checkmate-capture.nix;
 
   traefik-proxy-admin = import ./traefik-proxy-admin.nix;
+
+  nxlog-ce = import ./nxlog-ce.nix;
 }
