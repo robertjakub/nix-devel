@@ -16,5 +16,18 @@ in
 
   future-cyan-hyprcursor = pkgs.callPackage ./future-cyan-hyprcursor/package.nix { };
 
+  inbuxa-server = pkgs.callPackage ./inbuxa-server/package.nix { };
+
+  inbuxa-admin = pkgs.callPackage ./inbuxa-admin/package.nix { };
+
+  inbuxa-webmail = pkgs.callPackage ./inbuxa-webmail/package.nix { };
+
+  inbuxa-cli = pkgs.callPackage ./inbuxa-cli/package.nix { };
+
+  apfel = pkgs.callPackage ./apfel/package.nix { };
+}
+# passcore is Linux-only (meta.platforms excludes darwin); evaluating it on
+# darwin breaks `nix flake check`, so it is only exposed on Linux.
+// pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
   passcore = pkgs.callPackage ./passcore/package.nix { };
 }

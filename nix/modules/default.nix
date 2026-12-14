@@ -8,4 +8,10 @@
   nxlog-ce = import ./nxlog-ce.nix;
 
   passcore = import ./passcore.nix;
+
+  inbuxa-server = import ./inbuxa-server.nix;
+
+  inbuxa-admin = import ./inbuxa-admin.nix;
+
+  inbuxa-webmail = import ./inbuxa-webmail.nix;
 }

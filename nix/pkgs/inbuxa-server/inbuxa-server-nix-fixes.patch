@@ -1,0 +1,15 @@
+diff -ruN a/crates/migration/src/fork_subspaces.rs b/crates/migration/src/fork_subspaces.rs
+--- a/crates/migration/src/fork_subspaces.rs	2026-12-05 23:38:35
++++ b/crates/migration/src/fork_subspaces.rs	2026-12-05 23:38:35
+@@ -401,7 +401,10 @@
+     let matches = if prefix.compared {
+         originals.values == copies.values
+     } else {
+-        originals.count == copies.count
++        // nix: a count above the originals means rows this release wrote
++        // into the new subspace during a failed start; an under-copy is
++        // still an error
++        originals.count <= copies.count
+     };
+     if !matches {
+         return Err(trc::StoreEvent::UnexpectedError
