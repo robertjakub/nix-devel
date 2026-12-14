@@ -14,5 +14,7 @@ in
 
   nxlog-ce = pkgs.callPackage ./nxlog-ce/package.nix { inherit xcc; };
 
+  future-cyan-hyprcursor = pkgs.callPackage ./future-cyan-hyprcursor/package.nix { };
+
   passcore = pkgs.callPackage ./passcore/package.nix { };
 }
