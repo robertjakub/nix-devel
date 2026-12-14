@@ -1,0 +1,94 @@
+# services.dev.checkmate-server
+
+NixOS module for the Checkmate monitoring server (backend plus frontend behind a reverse proxy).
+
+## Import
+
+```nix
+{
+  imports = [ inputs.nix-devel.nixosModules.checkmate-server ];
+}
+```
+
+## Examples
+
+Local MongoDB, nginx in front (default):
+
+```nix
+{
+  services.dev.checkmate-server = {
+    enable = true;
+    enableLocalDB = true;
+    jwtSecretFile = "/run/secrets/checkmate-jwt";
+    vhostName = "checkmate.example.com";
+  };
+}
+```
+
+External MongoDB:
+
+```nix
+{
+  services.dev.checkmate-server = {
+    enable = true;
+    jwtSecretFile = "/run/secrets/checkmate-jwt";
+    mongodbURIFile = "/run/secrets/checkmate-mongodb-uri";
+    vhostName = "checkmate.example.com";
+  };
+}
+```
+
+Caddy instead of nginx (TLS handled by Caddy):
+
+```nix
+{
+  services.dev.checkmate-server = {
+    enable = true;
+    reverseProxy = "caddy";
+    enableLocalDB = true;
+    jwtSecretFile = "/run/secrets/checkmate-jwt";
+    vhostName = "checkmate.example.com";
+  };
+}
+```
+
+Bring your own proxy:
+
+```nix
+{
+  services.dev.checkmate-server = {
+    enable = true;
+    reverseProxy = "none";
+    enableLocalDB = true;
+    jwtSecretFile = "/run/secrets/checkmate-jwt";
+  };
+}
+```
+
+With `none`, serve `${config.services.dev.checkmate-server.package}/public` for the frontend, and proxy `/api/` and `/api-docs/` to `127.0.0.1:<settings.PORT>`.
+
+## Options
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `enable` | `false` | Enable the service. |
+| `package` | `pkgs.callPackage ../pkgs/checkmate/package.nix { }` | Package to run. |
+| `reverseProxy` | `"nginx"` | `nginx`, `caddy`, or `none`. |
+| `vhostName` | `"checkmate-vhost"` | Virtual host name. With `caddy` it is the site address. |
+| `enableLocalDB` | `false` | Run MongoDB on `127.0.0.1:27017`. |
+| `jwtSecretFile` | required | JWT signing secret file (string path, not a Nix path). |
+| `mongodbURIFile` | `null` | MongoDB connection string file. Required unless `enableLocalDB`. |
+| `environmentFile` | `null` | Extra environment file loaded by the backend. |
+| `settings.CLIENT_HOST` | `"http://127.0.0.1"` | Frontend host URI. |
+| `settings.LOG_LEVEL` | `"info"` | `debug`, `info`, `warn`, or `error`. |
+| `settings.ORIGIN` | `"localhost"` | CORS origin. |
+| `settings.PORT` | `52345` | Backend port. |
+| `settings.TOKEN_TTL` | `"1h"` | Token lifetime (vercel/ms format). |
+
+Other `settings.*` keys are written to the environment file as-is.
+
+## Notes
+
+- Secrets are passed as files through systemd `LoadCredential`.
+- The backend runs as a dynamic user.
+- The `checkmate-server` VM test needs `NIXPKGS_ALLOW_UNFREE=1` (unfree `mongodb-ce`). It has not been run yet.
