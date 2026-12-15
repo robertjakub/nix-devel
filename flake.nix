@@ -26,6 +26,8 @@
 
       nixosModules = import ./nix/modules;
 
+      darwinModules = import ./nix/darwin;
+
       overlays.default = final: _prev: {
         dev = import ./nix/pkgs { pkgs = final; };
       };

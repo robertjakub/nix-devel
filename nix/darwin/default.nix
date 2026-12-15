@@ -1,0 +1,3 @@
+{
+  apfel = import ./apfel.nix;
+}

@@ -1,6 +1,6 @@
 # nix-devel
 
-oom's Nix playground: packages and NixOS modules.
+oom's Nix playground: packages, NixOS modules and nix-darwin modules.
 
 ## Import the flake
 
@@ -19,6 +19,26 @@ Add it as an input in your `flake.nix`:
       modules = [
         nix-devel.nixosModules.checkmate-server
         ./configuration.nix
+      ];
+    };
+  };
+}
+```
+
+On macOS, use the nix-darwin module instead (`darwinModules` and `nixosModules` are separate outputs):
+
+```nix
+{
+  inputs.nix-devel.url = "github:robertjakub/nix-devel";
+
+  outputs = { self, nixpkgs, darwin, nix-devel }: {
+    darwinConfigurations.mymac = darwin.lib.darwinSystem {
+      system = "aarch64-darwin";
+      modules = [
+        nix-devel.darwinModules.apfel
+        {
+          services.dev.apfel.enable = true;
+        }
       ];
     };
   };
@@ -56,13 +76,15 @@ Or through the overlay, which exposes them under `pkgs.dev`:
 | `inbuxa-webmail` | `services.dev.inbuxa-webmail` | [docs/inbuxa-webmail.md](docs/inbuxa-webmail.md) |
 | `inbuxa-cli` | none (CLI) | [docs/inbuxa-cli.md](docs/inbuxa-cli.md) |
 | `xcc` | none (build tool) | [docs/xcc.md](docs/xcc.md) |
-| `apfel` (macOS only) | none (CLI) | [docs/apfel.md](docs/apfel.md) |
+| `apfel` (macOS only) | `services.dev.apfel` (nix-darwin) | [docs/apfel.md](docs/apfel.md) |
 
 `xcc` is the XML parser generator that the `nxlog-ce` build uses. It is packaged on its own so other derivations can use it too.
 
 The `inbuxa-*` packages come from the inbuxa mail stack (server, admin console, webmail, CLI). The server, admin and webmail each have a NixOS module; the CLI is a plain binary.
 
-`apfel` builds [Arthur-Ficial/apfel](https://github.com/Arthur-Ficial/apfel) from source. It needs an Apple Silicon Mac with macOS 26+ and Apple Intelligence, and it uses the host Command Line Tools rather than a Nix toolchain, so it is impure by design.
+`apfel` builds [Arthur-Ficial/apfel](https://github.com/Arthur-Ficial/apfel) from source. It is exposed only on Darwin. It needs an Apple Silicon Mac with macOS 26+ and Apple Intelligence, and it uses the host Command Line Tools rather than a Nix toolchain, so it is impure by design.
+
+The `services.dev.apfel` module runs `apfel --serve` as a per-user LaunchAgent, because Apple Intelligence is only available in the logged-in user's session. Logs go to `~/Library/Logs/apfel.log`.
 
 ## Build a package
 
