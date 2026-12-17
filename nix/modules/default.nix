@@ -15,7 +15,9 @@
 
   inbuxa-webmail = import ./inbuxa-webmail.nix;
 
-  shuffle = import ./shuffle.nix;
+  shuffle-backend = import ./shuffle-backend.nix;
+
+  shuffle-frontend = import ./shuffle-frontend.nix;
 
   shuffle-orborus = import ./shuffle-orborus.nix;
 

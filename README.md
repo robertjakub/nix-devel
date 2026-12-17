@@ -78,14 +78,15 @@ Or through the overlay, which exposes them under `pkgs.dev`:
 | `inbuxa-cli` | none (CLI) | [docs/inbuxa-cli.md](docs/inbuxa-cli.md) |
 | `xcc` | none (build tool) | [docs/xcc.md](docs/xcc.md) |
 | `apfel` (macOS only) | `services.dev.apfel` (nix-darwin) | [docs/apfel.md](docs/apfel.md) |
-| `shuffle-backend`, `shuffle-frontend` | `services.dev.shuffle` | [docs/shuffle.md](docs/shuffle.md) |
+| `shuffle-backend` | `services.dev.shuffle-backend` | [docs/shuffle.md](docs/shuffle.md) |
+| `shuffle-frontend` | `services.dev.shuffle-frontend` | [docs/shuffle.md](docs/shuffle.md) |
 | `shuffle-orborus` | `services.dev.shuffle-orborus` | [docs/shuffle-orborus.md](docs/shuffle-orborus.md) |
 | `shuffle-worker` | `services.dev.shuffle-worker` | [docs/shuffle-worker.md](docs/shuffle-worker.md) |
 | `future-cyan-hyprcursor` | none (cursor theme) | [docs/future-cyan-hyprcursor.md](docs/future-cyan-hyprcursor.md) |
 
 `xcc` is the XML parser generator that the `nxlog-ce` build uses. It is packaged on its own so other derivations can use it too.
 
-The `shuffle-*` packages make up the Shuffle SOAR platform. `services.dev.shuffle` runs the backend and frontend, and `services.dev.shuffle-orborus` runs Orborus, which executes workflows (orchestrator) or monitors a host (sensor). Each can run on its own host.
+The `shuffle-*` packages make up the Shuffle SOAR platform. `services.dev.shuffle-backend` and `services.dev.shuffle-frontend` run the backend and frontend, and `services.dev.shuffle-orborus` runs Orborus, which executes workflows (orchestrator) or monitors a host (sensor). Each can run on its own host.
 
 The `inbuxa-*` packages come from the inbuxa mail stack (server, admin console, webmail, CLI). The server, admin and webmail each have a NixOS module; the CLI is a plain binary.
 
