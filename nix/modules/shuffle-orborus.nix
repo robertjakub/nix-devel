@@ -3,17 +3,66 @@ let
   cfg = config.services.dev.shuffle-orborus;
 
   format = pkgs.formats.keyValue { };
-  settingsFile = format.generate "shuffle-orborus-env" cfg.settings;
-in
-{
-  options.services.dev.shuffle-orborus = {
-    enable = lib.mkEnableOption "Shuffle Orborus, the container orchestrator for Shuffle workflows";
 
-    package = lib.mkOption {
-      type = lib.types.package;
-      default = pkgs.callPackage ../pkgs/shuffle-orborus/package.nix { };
-      defaultText = lib.literalExpression "pkgs.callPackage ../pkgs/shuffle-orborus/package.nix { }";
-      description = "Shuffle Orborus package to run.";
+  # Each mode registers as its own runtime location, so it needs its own name,
+  # auth key and container name. Shared settings (ORG, BASE_URL, ...) come first.
+  envFileFor = mode: settingsFile: modeSettings:
+    format.generate "shuffle-orborus-${mode}-env" (
+      cfg.settings
+      // { ENVIRONMENT_NAME = modeSettings.environmentName; }
+      // { ORBORUS_CONTAINER_NAME = "shuffle-orborus-${mode}"; }
+      // settingsFile
+    );
+
+  sensorSettings = lib.filterAttrs (_: v: v != null) {
+    SHUFFLE_AGENT_SENSOR_MODE = "true";
+    SHUFFLE_RESPONSE_ACTIONS = cfg.sensor.responseActions;
+    SHUFFLE_SOFTWARE_LIST_ENABLED = lib.boolToString cfg.sensor.softwareList;
+    SHUFFLE_HD_ENCRYPTED_CHECK = lib.boolToString cfg.sensor.hdEncryptedCheck;
+    SHUFFLE_SCREENLOCK_CHECK = lib.boolToString cfg.sensor.screenlockCheck;
+  };
+
+  mkUnit = {
+    description,
+    mode,
+    modeSettings,
+    settingsFile,
+    dynamicUser,
+  }: {
+    inherit description;
+    wantedBy = [ "multi-user.target" ];
+    after = [
+      "network.target"
+      "docker.service"
+    ];
+    wants = [ "docker.service" ];
+    startLimitIntervalSec = 60;
+    startLimitBurst = 3;
+
+    serviceConfig = {
+      EnvironmentFile =
+        lib.optional (modeSettings.environmentFile != null) modeSettings.environmentFile
+        ++ [ (envFileFor mode settingsFile modeSettings) ];
+      ExecStart = "${cfg.package}/bin/orborus";
+      DynamicUser = dynamicUser;
+      SupplementaryGroups = [ "docker" ];
+      LimitCORE = 0;
+      KillSignal = "SIGINT";
+      TimeoutStopSec = "30s";
+      Restart = "on-failure";
+    };
+  };
+
+  modeOptions = description: {
+    enable = lib.mkEnableOption description;
+
+    environmentName = lib.mkOption {
+      type = lib.types.str;
+      description = ''
+        Runtime location name this process registers as and polls. Must match a
+        runtime location configured in Shuffle; it must differ between orchestrator
+        and sensor.
+      '';
     };
 
     environmentFile = lib.mkOption {
@@ -24,31 +73,38 @@ in
         }
       );
       default = null;
-      example = "/run/secrets/shuffle-orborus.env";
+      example = "/run/secrets/orborus-orchestrator.env";
       description = ''
-        Optional environment file for secrets, for example AUTH (the runtime
-        location auth key) and SHUFFLE_AUTHORIZATION.
+        Environment file with secrets for this mode, for example AUTH (the auth
+        key of its runtime location) and SHUFFLE_AUTHORIZATION.
       '';
+    };
+  };
+in
+{
+  options.services.dev.shuffle-orborus = {
+    enable = lib.mkEnableOption "Shuffle Orborus (orchestrator and/or sensor)";
+
+    package = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ../pkgs/shuffle-orborus/package.nix { };
+      defaultText = lib.literalExpression "pkgs.callPackage ../pkgs/shuffle-orborus/package.nix { }";
+      description = "Shuffle Orborus package to run.";
     };
 
     settings = lib.mkOption {
       type = lib.types.submodule {
         freeformType = format.type;
         options = {
-          ENVIRONMENT_NAME = lib.mkOption {
-            type = lib.types.str;
-            default = "Shuffle";
-            description = "Runtime location name (the queue Orborus polls).";
-          };
           ORG = lib.mkOption {
             type = lib.types.str;
             default = "";
-            description = "Shuffle organization ID.";
+            description = "Shuffle organization ID, shared by both modes.";
           };
           BASE_URL = lib.mkOption {
             type = lib.types.str;
             default = "http://127.0.0.1:5001";
-            description = "Shuffle backend URL that Orborus polls for jobs (BASE_URL/api/v1/queue).";
+            description = "Shuffle backend URL that Orborus polls (BASE_URL/api/v1/...).";
           };
           SHUFFLE_SWARM_CONFIG = lib.mkOption {
             type = lib.types.str;
@@ -63,35 +119,89 @@ in
         };
       };
       default = { };
-      description = "Orborus environment settings, written to an environment file.";
+      description = "Orborus settings shared by both modes, written to each mode's environment file.";
+    };
+
+    orchestrator = modeOptions "the orchestrator (runs Shuffle workflow containers through Docker)" // {
+      environmentName = lib.mkOption {
+        type = lib.types.str;
+        default = "orchestrator";
+        description = "Runtime location name for the orchestrator.";
+      };
+    };
+
+    sensor = modeOptions "the sensor (endpoint monitoring and response on this host)" // {
+      environmentName = lib.mkOption {
+        type = lib.types.str;
+        default = "sensor";
+        description = "Runtime location (sensor group) name for the sensor.";
+      };
+
+      responseActions = lib.mkOption {
+        type = lib.types.nullOr (
+          lib.types.enum [
+            "controlled"
+            "full"
+          ]
+        );
+        default = null;
+        description = ''
+          Response actions the sensor may run. `full` also allows live debugging.
+          Null disables response actions.
+        '';
+      };
+
+      softwareList = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Report the installed software list.";
+      };
+
+      hdEncryptedCheck = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Report whether the disk is encrypted.";
+      };
+
+      screenlockCheck = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Report whether the screen lock is enabled.";
+      };
     };
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = cfg.orchestrator.enable || cfg.sensor.enable;
+        message = "services.dev.shuffle-orborus: enable at least one of orchestrator or sensor.";
+      }
+      {
+        assertion = !(cfg.orchestrator.enable && cfg.sensor.enable) || cfg.orchestrator.environmentName != cfg.sensor.environmentName;
+        message = "services.dev.shuffle-orborus: orchestrator and sensor need different environmentName values.";
+      }
+    ];
+
     # Orborus drives containers through the Docker socket.
     virtualisation.docker.enable = true;
 
-    systemd.services.shuffle-orborus = {
-      description = "Shuffle Orborus container orchestrator";
-      wantedBy = [ "multi-user.target" ];
-      after = [
-        "network.target"
-        "docker.service"
-      ];
-      wants = [ "docker.service" ];
-      startLimitIntervalSec = 60;
-      startLimitBurst = 3;
+    systemd.services.shuffle-orborus-orchestrator = lib.mkIf cfg.orchestrator.enable (mkUnit {
+      description = "Shuffle Orborus orchestrator";
+      mode = "orchestrator";
+      modeSettings = cfg.orchestrator;
+      settingsFile = { };
+      dynamicUser = true;
+    });
 
-      serviceConfig = {
-        EnvironmentFile = lib.optional (cfg.environmentFile != null) cfg.environmentFile ++ [ settingsFile ];
-        ExecStart = "${cfg.package}/bin/orborus";
-        DynamicUser = true;
-        SupplementaryGroups = [ "docker" ];
-        LimitCORE = 0;
-        KillSignal = "SIGINT";
-        TimeoutStopSec = "30s";
-        Restart = "on-failure";
-      };
-    };
+    systemd.services.shuffle-orborus-sensor = lib.mkIf cfg.sensor.enable (mkUnit {
+      description = "Shuffle Orborus sensor";
+      mode = "sensor";
+      modeSettings = cfg.sensor;
+      settingsFile = sensorSettings;
+      # Disk encryption, screen lock, software list and response actions need
+      # host access, so the sensor runs as root rather than a dynamic user.
+      dynamicUser = false;
+    });
   };
 }
