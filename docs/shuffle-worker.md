@@ -46,8 +46,10 @@ Other `settings.*` keys are written to the environment file as-is.
 
 ## Notes
 
-- `virtualisation.docker.enable` is set automatically. The worker deploys app containers through the Docker API.
-- The systemd unit `shuffle-worker` runs as a dynamic user in the `docker` group. It restarts on failure and is rate-limited to 3 starts per 60 seconds.
+- The module does not enable a container engine. The host must enable one, and the module asserts it: either `virtualisation.docker.enable = true`, or `virtualisation.podman` with `dockerSocket.enable = true`. Docker is used when both are enabled.
+- The unit orders after and wants `docker.service` (or `podman.socket` for podman), and runs as a dynamic user in the `docker` group (or `podman` for podman).
+- Podman: the socket is group-owned by `podman`, so the worker reaches it through the Docker-compatible API. `dockerCompat` is optional.
+- The systemd unit `shuffle-worker` restarts on failure and is rate-limited to 3 starts per 60 seconds.
 - Secrets go in `environmentFile`. Generated settings are written to the Nix store and are readable by any local user.
 - The package wraps the binary so the Docker CLI is on its `PATH`.
 - Upstream source is `Shuffle/Shuffle` at `v2.2.0`, built from `functions/onprem/worker`. The package ships a tidied `go.sum` because the upstream one is stale.

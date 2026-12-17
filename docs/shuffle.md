@@ -112,8 +112,8 @@ Both packages are built from the same upstream source, `Shuffle/Shuffle`, pinned
 
 ## Notes
 
-- `virtualisation.docker.enable` is set to `true` automatically.
-- The `shuffle-backend` systemd service runs with `DynamicUser = true` and `SupplementaryGroups = [ "docker" ]`, so it can start Docker containers. It is ordered after `network.target`, `docker.service`, and `opensearch.service` (the last only when `opensearch.enable` is true). It restarts on failure, with a start limit of 3 per 60 seconds.
+- The `shuffle` module does not enable Docker. `virtualisation.docker` is not set by this module.
+- The `shuffle-backend` systemd service runs with `DynamicUser = true` and no `docker` group. It is ordered after `network.target` and `opensearch.service` (the last only when `opensearch.enable` is true). It restarts on failure, with a start limit of 3 per 60 seconds.
 - Backend environment: the service loads `environmentFile` first (if set), then the file generated from `settings`. Because `settings` is loaded last, a key present in both is taken from `settings`.
 - Routing (nginx and caddy): the frontend is served from the package root with SPA fallback to `/index.html`. `/api/v1` and `/api/v2` are proxied to `127.0.0.1:<settings.BACKEND_PORT>`. With nginx, the location is a regex (`~ /api/v(1|2)`) with websocket proxying enabled, and `recommendedProxySettings` is enabled by default.
 - `settings.SHUFFLE_ELASTIC` must be `"true"`. The module's own description says Shuffle requires OpenSearch, so `opensearch.enable = false` only makes sense together with an external OpenSearch cluster reachable from the backend.

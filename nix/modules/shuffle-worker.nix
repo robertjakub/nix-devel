@@ -56,31 +56,45 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    # The worker drives app containers through the Docker API.
-    virtualisation.docker.enable = true;
-
-    systemd.services.shuffle-worker = {
-      description = "Shuffle worker";
-      wantedBy = [ "multi-user.target" ];
-      after = [
-        "network.target"
-        "docker.service"
+  config = lib.mkIf cfg.enable (
+    let
+      dockerOn = config.virtualisation.docker.enable;
+      podmanOn = config.virtualisation.podman.enable && config.virtualisation.podman.dockerSocket.enable;
+      # Docker wins when both are enabled. Podman is reached through its
+      # Docker-compatible socket, which is group-owned by `podman`.
+      engineUnit = if dockerOn then "docker.service" else "podman.socket";
+      engineGroup = if dockerOn then "docker" else "podman";
+    in
+    {
+      assertions = [
+        {
+          assertion = dockerOn || podmanOn;
+          message = "services.dev.shuffle-worker: the host must enable virtualisation.docker, or virtualisation.podman with dockerSocket.enable.";
+        }
       ];
-      wants = [ "docker.service" ];
-      startLimitIntervalSec = 60;
-      startLimitBurst = 3;
 
-      serviceConfig = {
-        EnvironmentFile = lib.optional (cfg.environmentFile != null) cfg.environmentFile ++ [ settingsFile ];
-        ExecStart = "${cfg.package}/bin/shuffle-worker";
-        DynamicUser = true;
-        SupplementaryGroups = [ "docker" ];
-        LimitCORE = 0;
-        KillSignal = "SIGINT";
-        TimeoutStopSec = "30s";
-        Restart = "on-failure";
+      systemd.services.shuffle-worker = {
+        description = "Shuffle worker";
+        wantedBy = [ "multi-user.target" ];
+        after = [
+          "network.target"
+          engineUnit
+        ];
+        wants = [ engineUnit ];
+        startLimitIntervalSec = 60;
+        startLimitBurst = 3;
+
+        serviceConfig = {
+          EnvironmentFile = lib.optional (cfg.environmentFile != null) cfg.environmentFile ++ [ settingsFile ];
+          ExecStart = "${cfg.package}/bin/shuffle-worker";
+          DynamicUser = true;
+          SupplementaryGroups = [ engineGroup ];
+          LimitCORE = 0;
+          KillSignal = "SIGINT";
+          TimeoutStopSec = "30s";
+          Restart = "on-failure";
+        };
       };
-    };
-  };
+    }
+  );
 }

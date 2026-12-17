@@ -156,7 +156,8 @@ nix build .#shuffle-orborus
 - Each mode's environment file is generated in the Nix store with `pkgs.formats.keyValue`. It contains `settings.*`, `ENVIRONMENT_NAME` (from `environmentName`), `ORBORUS_CONTAINER_NAME` (`shuffle-orborus-orchestrator` or `shuffle-orborus-sensor`) and, for the sensor, the sensor flags. The file is written in key=value form.
 - Generated files live in `/nix/store` and are readable by any local user. Put only secrets in `environmentFile`. Do not put secrets in `settings`.
 - `environmentFile` is loaded first and the generated file last, so for a duplicate key the generated value wins. `ENVIRONMENT_NAME` and `ORBORUS_CONTAINER_NAME` are always set by the module.
-- Enabling the module sets `virtualisation.docker.enable = true`. Both units order after and want `docker.service`, and are added to the `docker` supplementary group.
+- The module does not enable a container engine. When the orchestrator is enabled, the host must provide Docker (`virtualisation.docker.enable = true`) or Podman with `virtualisation.podman.dockerSocket.enable = true`; an assertion enforces this. Docker is used when both are enabled.
+- The orchestrator unit orders after and wants `docker.service` (or `podman.socket`), and joins the `docker` group (or `podman`). The sensor never uses an engine, so its unit has no engine ordering and no engine group.
 - Orchestrator runs as a `DynamicUser`. Sensor runs as root (`DynamicUser = false`, no `User` set), because disk encryption, screen lock, software list and response action checks need host access.
 - Both units use `Restart = "on-failure"`, `startLimitBurst = 3` within `startLimitIntervalSec = 60`, `KillSignal = "SIGINT"` and `TimeoutStopSec = "30s"`.
 - The exact auth variable names (`AUTH`, `SHUFFLE_AUTHORIZATION`) come from the module's option descriptions. The module does not otherwise validate them.

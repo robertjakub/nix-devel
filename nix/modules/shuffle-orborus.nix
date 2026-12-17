@@ -28,14 +28,15 @@ let
     modeSettings,
     settingsFile,
     dynamicUser,
+    engine ? null,
   }: {
     inherit description;
     wantedBy = [ "multi-user.target" ];
     after = [
       "network.target"
-      "docker.service"
-    ];
-    wants = [ "docker.service" ];
+    ]
+    ++ lib.optional (engine != null) engine.unit;
+    wants = lib.optional (engine != null) engine.unit;
     startLimitIntervalSec = 60;
     startLimitBurst = 3;
 
@@ -45,7 +46,7 @@ let
         ++ [ (envFileFor mode settingsFile modeSettings) ];
       ExecStart = "${cfg.package}/bin/orborus";
       DynamicUser = dynamicUser;
-      SupplementaryGroups = [ "docker" ];
+      SupplementaryGroups = lib.optional (engine != null) engine.group;
       LimitCORE = 0;
       KillSignal = "SIGINT";
       TimeoutStopSec = "30s";
@@ -128,6 +129,7 @@ in
         default = "orchestrator";
         description = "Runtime location name for the orchestrator.";
       };
+
     };
 
     sensor = modeOptions "the sensor (endpoint monitoring and response on this host)" // {
@@ -171,7 +173,17 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf cfg.enable (
+    let
+      dockerOn = config.virtualisation.docker.enable;
+      podmanOn = config.virtualisation.podman.enable && config.virtualisation.podman.dockerSocket.enable;
+      # Docker wins when both are enabled; podman is reached through its
+      # Docker-compatible socket, which is group-owned by `podman`.
+      engine =
+        if dockerOn then { unit = "docker.service"; group = "docker"; }
+        else { unit = "podman.socket"; group = "podman"; };
+    in
+    {
     assertions = [
       {
         assertion = cfg.orchestrator.enable || cfg.sensor.enable;
@@ -181,19 +193,23 @@ in
         assertion = !(cfg.orchestrator.enable && cfg.sensor.enable) || cfg.orchestrator.environmentName != cfg.sensor.environmentName;
         message = "services.dev.shuffle-orborus: orchestrator and sensor need different environmentName values.";
       }
+      {
+        assertion = !cfg.orchestrator.enable || dockerOn || podmanOn;
+        message = "services.dev.shuffle-orborus: the orchestrator needs virtualisation.docker, or virtualisation.podman with dockerSocket.enable.";
+      }
     ];
 
-    # The orchestrator drives workflow containers through the Docker API.
+    # The orchestrator drives workflow containers through the Docker API, so the
+    # host must provide Docker, or Podman with its Docker-compatible socket.
     # Sensor mode never creates a Docker client (orborus.go: the Docker client is
-    # only built in the non-sensor branch), so it does not need the daemon.
-    virtualisation.docker.enable = lib.mkDefault cfg.orchestrator.enable;
-
+    # only built in the non-sensor branch), so it needs no engine.
     systemd.services.shuffle-orborus-orchestrator = lib.mkIf cfg.orchestrator.enable (mkUnit {
       description = "Shuffle Orborus orchestrator";
       mode = "orchestrator";
       modeSettings = cfg.orchestrator;
       settingsFile = { };
       dynamicUser = true;
+      engine = engine;
     });
 
     systemd.services.shuffle-orborus-sensor = lib.mkIf cfg.sensor.enable (mkUnit {
@@ -205,5 +221,6 @@ in
       # host access, so the sensor runs as root rather than a dynamic user.
       dynamicUser = false;
     });
-  };
+    }
+  );
 }
