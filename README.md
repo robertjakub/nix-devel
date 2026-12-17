@@ -80,6 +80,7 @@ Or through the overlay, which exposes them under `pkgs.dev`:
 | `apfel` (macOS only) | `services.dev.apfel` (nix-darwin) | [docs/apfel.md](docs/apfel.md) |
 | `shuffle-backend`, `shuffle-frontend` | `services.dev.shuffle` | [docs/shuffle.md](docs/shuffle.md) |
 | `shuffle-orborus` | `services.dev.shuffle-orborus` | [docs/shuffle-orborus.md](docs/shuffle-orborus.md) |
+| `shuffle-worker` | `services.dev.shuffle-worker` | [docs/shuffle-worker.md](docs/shuffle-worker.md) |
 | `future-cyan-hyprcursor` | none (cursor theme) | [docs/future-cyan-hyprcursor.md](docs/future-cyan-hyprcursor.md) |
 
 `xcc` is the XML parser generator that the `nxlog-ce` build uses. It is packaged on its own so other derivations can use it too.
@@ -110,6 +111,7 @@ nix build .#apfel      # aarch64-darwin only
 nix build .#shuffle-backend
 nix build .#shuffle-frontend
 nix build .#shuffle-orborus
+nix build .#shuffle-worker
 nix build .#future-cyan-hyprcursor
 ```
 
