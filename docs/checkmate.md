@@ -178,5 +178,5 @@ Other `settings.*` keys are written to the environment file as-is.
 - The backend runs as a dynamic user.
 - The backend and frontend are both built from upstream `bluewave-labs/Checkmate` tag `v4.2.1` (the `server` and `client` directories). Build them with `nix build .#checkmate-backend` and `nix build .#checkmate-frontend`.
 - The frontend is built with `VITE_APP_API_BASE_URL=/api/v1`, so whatever serves it must proxy `/api/` on the same origin. Behind the proxy, the browser makes same-origin requests.
-- The VM tests `checkmate-server` and `checkmate-server-caddy` (in `nix/tests/`) need `NIXPKGS_ALLOW_UNFREE=1` (unfree `mongodb-ce`). They configure the two roles on one host and have not been run since the split.
+- The VM tests `checkmate-single-host` and `checkmate-single-host-caddy` (in `nix/tests/`) need `NIXPKGS_ALLOW_UNFREE=1` (unfree `mongodb-ce`). They configure the two roles on one host and have not been run since the split.
 - The backend's origin and CORS checks against `CLIENT_HOST` and `ORIGIN` have not been tested with the frontend on another host.

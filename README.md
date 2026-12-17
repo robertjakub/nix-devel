@@ -123,7 +123,7 @@ nix build .#future-cyan-hyprcursor
 The NixOS VM tests run on Linux only:
 
 ```sh
-nix build .#checks.x86_64-linux.checkmate-server
+nix build .#checks.x86_64-linux.checkmate-single-host
 ```
 
 The `mongodb-ce` dependency is unfree, so tests that use it need `NIXPKGS_ALLOW_UNFREE=1`.

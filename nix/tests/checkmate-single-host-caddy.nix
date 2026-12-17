@@ -1,7 +1,7 @@
 # Run this test with NIXPKGS_ALLOW_UNFREE=1
 { lib, ... }:
 {
-  name = "checkmate-server-caddy";
+  name = "checkmate-single-host-caddy";
   meta.maintainers = with lib.maintainers; [ robertjakub ];
 
   nodes.machine =
