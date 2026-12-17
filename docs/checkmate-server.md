@@ -92,4 +92,6 @@ Other `settings.*` keys are written to the environment file as-is.
 
 - Secrets are passed as files through systemd `LoadCredential`.
 - The backend runs as a dynamic user.
-- The `checkmate-server` VM test needs `NIXPKGS_ALLOW_UNFREE=1` (unfree `mongodb-ce`). It has not been run yet.
+- The backend and frontend are both built from upstream `bluewave-labs/Checkmate` tag `v4.2.1` (the `server` and `client` directories). Build them with `nix build .#checkmate-backend` and `nix build .#checkmate-frontend`.
+- The frontend is built with `VITE_APP_API_BASE_URL=/api/v1`, so whatever serves it must proxy `/api/` on the same origin.
+- The `checkmate-server` and `checkmate-server-caddy` VM tests need `NIXPKGS_ALLOW_UNFREE=1` (unfree `mongodb-ce`). They have not been run yet.

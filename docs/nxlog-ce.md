@@ -59,3 +59,4 @@ nxlog -v -c /etc/nxlog/nxlog.conf
 
 - The unit runs as root. NXLog's own configuration decides privilege dropping; this is not yet verified against the running service.
 - Runtime directories `/run/nxlog`, `/var/lib/nxlog` and `/var/log/nxlog` are created by systemd.
+- The package is upstream NXLog CE 3.2.2329 and builds on Unix platforms only (`meta.platforms = lib.platforms.unix`). Build it with `nix build .#nxlog-ce`. It uses `xcc` at build time.

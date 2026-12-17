@@ -18,4 +18,6 @@
   shuffle = import ./shuffle.nix;
 
   shuffle-orborus = import ./shuffle-orborus.nix;
+
+  shuffle-worker = import ./shuffle-worker.nix;
 }

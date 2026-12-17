@@ -183,8 +183,10 @@ in
       }
     ];
 
-    # Orborus drives containers through the Docker socket.
-    virtualisation.docker.enable = true;
+    # The orchestrator drives workflow containers through the Docker API.
+    # Sensor mode never creates a Docker client (orborus.go: the Docker client is
+    # only built in the non-sensor branch), so it does not need the daemon.
+    virtualisation.docker.enable = lib.mkDefault cfg.orchestrator.enable;
 
     systemd.services.shuffle-orborus-orchestrator = lib.mkIf cfg.orchestrator.enable (mkUnit {
       description = "Shuffle Orborus orchestrator";

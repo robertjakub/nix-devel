@@ -1,6 +1,6 @@
 # services.dev.checkmate-capture
 
-NixOS module for the Checkmate capture agent, which exposes host metrics over a REST API.
+NixOS module for the Checkmate capture agent, a monitoring agent that collects host hardware information and exposes it over a REST API.
 
 ## Import
 
@@ -58,4 +58,5 @@ curl -H "Authorization: Bearer <secret>" http://127.0.0.1:59232/api/v1/metrics/h
 
 - The secret is passed through systemd `LoadCredential`.
 - The agent runs as a dynamic user.
+- The package is upstream `bluewave-labs/capture` tag `v2.0.1`. Build it with `nix build .#checkmate-capture`; its Go tests are disabled in the package.
 - The `checkmate-capture` VM test has not been run yet.

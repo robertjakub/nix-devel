@@ -2,7 +2,7 @@
 
 NixOS module for PassCore, a self-service password change web app for Active Directory. The service runs the .NET 10 build of [unosquare/passcore](https://github.com/unosquare/passcore) (pinned to upstream `6948c23`) under systemd, as the `passcore` system user.
 
-PassCore is Linux-only in this flake: its native dependencies do not build on Darwin.
+PassCore is packaged for Linux only (`meta.platforms = lib.platforms.linux`), and the flake exposes `passcore` only on Linux.
 
 ## Import
 

@@ -30,6 +30,8 @@ in
 
   shuffle-frontend = pkgs.callPackage ./shuffle-frontend/package.nix { };
 
+  shuffle-worker = pkgs.callPackage ./shuffle-worker/package.nix { };
+
   shuffle-orborus = pkgs.callPackage ./shuffle-orborus/package.nix { };
 
 }

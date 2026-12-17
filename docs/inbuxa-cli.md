@@ -29,4 +29,4 @@ or, with the overlay:
 
 ## Source
 
-Built from the upstream `inbuxa-cli` tag `v27.1-rc.3` on `git.coffeylabs.org`.
+Built from the upstream `inbuxa-cli` tag `v27.1-rc.4` on `git.coffeylabs.org`.

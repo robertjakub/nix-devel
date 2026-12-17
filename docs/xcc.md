@@ -32,4 +32,4 @@ or, with the overlay:
 
 ## Source
 
-The tarball is fetched from `plasma-gate.weizmann.ac.il`. The host rejects requests without a browser-like `User-Agent`, so the package sends one. If the fetch fails with an HTTP error, check that header first.
+Version `0.6.3`. The tarball is fetched from `plasma-gate.weizmann.ac.il`. The host rejects requests without a browser-like `User-Agent`, so the package sends one. If the fetch fails with an HTTP error, check that header first.

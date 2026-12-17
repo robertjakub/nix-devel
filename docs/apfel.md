@@ -2,7 +2,27 @@
 
 apfel exposes Apple Intelligence's on-device model (FoundationModels) as a UNIX command, an OpenAI-compatible local server, and an interactive chat. Everything runs on the Mac; no API keys, no network calls for inference. The package builds upstream [Arthur-Ficial/apfel](https://github.com/Arthur-Ficial/apfel) v1.20.0 from source.
 
-This package has no NixOS module: it is a macOS-only CLI and server, not a system service.
+This package has no NixOS module. It has a nix-darwin module (`services.dev.apfel`) that runs the server as a per-user LaunchAgent.
+
+## Import
+
+```nix
+{
+  imports = [ inputs.nix-devel.darwinModules.apfel ];
+}
+```
+
+## Options
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `enable` | `false` | Enable the apfel OpenAI-compatible server. |
+| `package` | `pkgs.callPackage ../pkgs/apfel/package.nix { }` | apfel package to run. |
+| `host` | `"127.0.0.1"` | Address the server binds to. |
+| `port` | `11434` | Port the server listens on. |
+| `extraArgs` | `[ ]` | Additional arguments passed to `apfel --serve`, for example `[ "--token-auto" ]`. |
+
+The agent runs only in the logged-in user's session (Apple Intelligence requires it). Its stdout and stderr are appended to `~/Library/Logs/apfel.log`.
 
 ## Requirements
 

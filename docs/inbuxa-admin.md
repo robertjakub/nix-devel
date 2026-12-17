@@ -65,5 +65,5 @@ Serving it from your own web server, using the read-only `servedRoot` output:
 
 ## Notes
 
-- When `services.dev.inbuxa-server` is hosted on its own domain, its `adminUrl` defaults to this console's domain. The reverse is handled the same way for webmail.
+- When this console is hosted (`webServer` caddy or nginx), `services.dev.inbuxa-server` and `services.dev.inbuxa-webmail` default their `adminUrl` to `https://<domain>` of this console.
 - The package is the upstream `inbuxa-admin` build with a `nix-fixes` patch applied to its source.

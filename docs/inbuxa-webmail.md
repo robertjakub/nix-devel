@@ -44,11 +44,11 @@ NixOS module for the inbuxa webmail, a JMAP webmail client for the inbuxa mail s
 | `adminUrl` | `null` | Admin console URL. Defaults to `https://<domain>` when `services.dev.inbuxa-admin` is enabled and hosted. |
 | `credentials` | `{ }` | Secret files, passed as `<NAME>_FILE` through systemd `LoadCredential`. `APP_SECRET` is required. |
 | `settings` | `{ }` | Extra environment variables: `SESSION_BACKEND`, `SESSION_FILE`, `BASE_PATH`, and others. |
-| `openFirewall` | `false` | Open `port` in the firewall. |
+| `openFirewall` | `false` | With `webServer = "none"`, open `port` in the firewall. With a proxy, ports 80 and 443 are opened instead. |
 
 Credentials: `APP_SECRET` (required). `APP_SECRET_PREVIOUS` holds the previous secret during rotation, so users stay logged in. `OAUTH_CLIENT_SECRET` enables single sign-on with the mail server.
 
 ## Notes
 
 - The unit is `inbuxa-webmail.service`. It uses `DynamicUser` with standard hardening and drops all capabilities.
-- The module sets `credentialDir` to `/run/credentials/inbuxa-webmail.service`, where `LoadCredential` places the secrets.
+- Secrets from `credentials` appear under `/run/credentials/inbuxa-webmail.service`, and each `<NAME>_FILE` variable points there.

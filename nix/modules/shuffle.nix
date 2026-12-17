@@ -102,16 +102,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    virtualisation.docker.enable = true;
-
     systemd.services.shuffle-backend = {
       description = "Shuffle backend";
       wantedBy = [ "multi-user.target" ];
-      after = [
-        "network.target"
-        "docker.service"
-      ] ++ lib.optional cfg.opensearch.enable "opensearch.service";
-      wants = [ "docker.service" ];
+      after = [ "network.target" ] ++ lib.optional cfg.opensearch.enable "opensearch.service";
       startLimitIntervalSec = 60;
       startLimitBurst = 3;
 
@@ -119,7 +113,6 @@ in
         EnvironmentFile = lib.optional (cfg.environmentFile != null) cfg.environmentFile ++ [ settingsFile ];
         ExecStart = "${cfg.backendPackage}/bin/shuffle-backend";
         DynamicUser = true;
-        SupplementaryGroups = [ "docker" ];
         LimitCORE = 0;
         KillSignal = "SIGINT";
         TimeoutStopSec = "30s";

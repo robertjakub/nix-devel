@@ -63,4 +63,5 @@ Other `settings.*` keys are written to the environment file as-is.
 
 - Secrets are passed through systemd `LoadCredential`.
 - The service uses `StateDirectory = "traefik-proxy-admin"`.
+- The package is upstream `I-am-PUID-0/traefik-proxy-admin` tag `v1.24.1`, built with pnpm 10 and Node 26. Build it with `nix build .#traefik-proxy-admin`. On Darwin the build sets `__noChroot`.
 - The `traefik-proxy-admin` VM test needs `NIXPKGS_ALLOW_UNFREE=1`. It has not been run, and its HTTP check is unverified against upstream.
