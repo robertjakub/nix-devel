@@ -17,7 +17,8 @@ Add it as an input in your `flake.nix`:
     nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
-        nix-devel.nixosModules.checkmate-server
+        nix-devel.nixosModules.checkmate-backend
+        nix-devel.nixosModules.checkmate-frontend
         ./configuration.nix
       ];
     };
@@ -67,7 +68,8 @@ Or through the overlay, which exposes them under `pkgs.dev`:
 
 | Package | Module | Docs |
 | --- | --- | --- |
-| `checkmate-backend`, `checkmate-frontend` | `services.dev.checkmate-server` | [docs/checkmate-server.md](docs/checkmate-server.md) |
+| `checkmate-backend` | `services.dev.checkmate-backend` | [docs/checkmate.md](docs/checkmate.md) |
+| `checkmate-frontend` | `services.dev.checkmate-frontend` | [docs/checkmate.md](docs/checkmate.md) |
 | `checkmate-capture` | `services.dev.checkmate-capture` | [docs/checkmate-capture.md](docs/checkmate-capture.md) |
 | `traefik-proxy-admin` | `services.dev.traefik-proxy-admin` | [docs/traefik-proxy-admin.md](docs/traefik-proxy-admin.md) |
 | `nxlog-ce` | `services.dev.nxlog-ce` | [docs/nxlog-ce.md](docs/nxlog-ce.md) |

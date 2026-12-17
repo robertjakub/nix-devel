@@ -1,53 +1,22 @@
 { config, lib, pkgs, ... }:
 let
-  cfg = config.services.dev.checkmate-server;
+  cfg = config.services.dev.checkmate-backend;
 
   format = pkgs.formats.keyValue { };
-  settingsFile = format.generate "checkmate-env" cfg.settings;
+  settingsFile = format.generate "checkmate-backend-env" cfg.settings;
 
   localMongodbURI = pkgs.writeText "checkmate-mongodb-uri" "mongodb://127.0.0.1:27017/uptime_db";
   mongodbURIFile = if cfg.enableLocalDB then localMongodbURI else cfg.mongodbURIFile;
-
-  backendURL = "127.0.0.1:${toString cfg.settings.PORT}";
 in
 {
-  options.services.dev.checkmate-server = {
-    enable = lib.mkEnableOption "the Checkmate monitoring server";
+  options.services.dev.checkmate-backend = {
+    enable = lib.mkEnableOption "the Checkmate backend (API server)";
 
-    backendPackage = lib.mkOption {
+    package = lib.mkOption {
       type = lib.types.package;
       default = pkgs.callPackage ../pkgs/checkmate-backend/package.nix { };
       defaultText = lib.literalExpression "pkgs.callPackage ../pkgs/checkmate-backend/package.nix { }";
-      description = "Checkmate backend package to run.";
-    };
-
-    frontendPackage = lib.mkOption {
-      type = lib.types.package;
-      default = pkgs.callPackage ../pkgs/checkmate-frontend/package.nix { };
-      defaultText = lib.literalExpression "pkgs.callPackage ../pkgs/checkmate-frontend/package.nix { }";
-      description = "Checkmate frontend package (static files) to serve.";
-    };
-
-    reverseProxy = lib.mkOption {
-      type = lib.types.enum [
-        "nginx"
-        "caddy"
-        "none"
-      ];
-      default = "nginx";
-      description = ''
-        Reverse proxy that serves the frontend and proxies `/api/` and `/api-docs/`
-        to the backend. `none` leaves the proxy to you.
-      '';
-    };
-
-    vhostName = lib.mkOption {
-      type = lib.types.str;
-      default = "checkmate-vhost";
-      description = ''
-        Virtual host name. With `nginx` this is only a name; with `caddy` it is the
-        site address (for example `checkmate.example.com`), so set a real hostname.
-      '';
+      description = "Checkmate backend (Node) package to run.";
     };
 
     enableLocalDB = lib.mkOption {
@@ -86,7 +55,7 @@ in
         }
       );
       default = null;
-      example = "/run/secrets/checkmate.env";
+      example = "/run/secrets/checkmate-backend.env";
       description = "Optional environment file loaded by the backend service.";
     };
 
@@ -97,7 +66,10 @@ in
           CLIENT_HOST = lib.mkOption {
             type = lib.types.str;
             default = "http://127.0.0.1";
-            description = "Frontend host URI.";
+            description = ''
+              Frontend URI as the backend knows it. With the frontend on another host,
+              set this to the frontend's address.
+            '';
           };
           LOG_LEVEL = lib.mkOption {
             type = lib.types.enum [
@@ -117,7 +89,7 @@ in
           PORT = lib.mkOption {
             type = lib.types.port;
             default = 52345;
-            description = "Port the Checkmate backend listens on.";
+            description = "Port the Checkmate backend listens on, on all interfaces.";
           };
           TOKEN_TTL = lib.mkOption {
             type = lib.types.str;
@@ -135,7 +107,7 @@ in
     assertions = [
       {
         assertion = cfg.enableLocalDB || cfg.mongodbURIFile != null;
-        message = "services.dev.checkmate-server: set mongodbURIFile or enable enableLocalDB.";
+        message = "services.dev.checkmate-backend: set mongodbURIFile or enable enableLocalDB.";
       }
     ];
 
@@ -168,49 +140,7 @@ in
 
         DB_CONNECTION_STRING="$(<"$CREDENTIALS_DIRECTORY/MONGO_DB")" \
         JWT_SECRET="$(<"$CREDENTIALS_DIRECTORY/JWT_SECRET")" \
-        ${cfg.backendPackage}/bin/checkmate-backend ${cfg.backendPackage}/backend/index.js
-      '';
-    };
-
-    services.nginx = lib.mkIf (cfg.reverseProxy == "nginx") {
-      enable = true;
-      recommendedProxySettings = lib.mkDefault true;
-      virtualHosts.${cfg.vhostName} = {
-        locations = {
-          "/" = {
-            root = "${cfg.frontendPackage}";
-            index = "index.html index.htm";
-            tryFiles = "$uri $uri/ /index.html";
-          };
-          "/api/" = {
-            proxyPass = "http://${backendURL}/api/";
-            proxyWebsockets = true;
-          };
-          "/api-docs/" = {
-            proxyPass = "http://${backendURL}/api-docs/";
-            proxyWebsockets = true;
-          };
-        };
-      };
-    };
-
-    services.caddy = lib.mkIf (cfg.reverseProxy == "caddy") {
-      enable = true;
-      virtualHosts.${cfg.vhostName}.extraConfig = ''
-        root * ${cfg.frontendPackage}
-
-        handle /api/* {
-          reverse_proxy ${backendURL}
-        }
-
-        handle /api-docs/* {
-          reverse_proxy ${backendURL}
-        }
-
-        handle {
-          try_files {path} /index.html
-          file_server
-        }
+        ${cfg.package}/bin/checkmate-backend ${cfg.package}/backend/index.js
       '';
     };
   };

@@ -9,13 +9,18 @@
     {
       services.mongodb.package = pkgs.mongodb-ce;
 
-      services.dev.checkmate-server = {
+      services.dev.checkmate-backend = {
         enable = true;
-        reverseProxy = "caddy";
-        vhostName = "localhost";
         enableLocalDB = true;
         jwtSecretFile = "/run/checkmate-jwt";
         settings.CLIENT_HOST = "http://127.0.0.1";
+      };
+
+      services.dev.checkmate-frontend = {
+        enable = true;
+        reverseProxy = "caddy";
+        vhostName = "localhost";
+        backendURL = "127.0.0.1:52345";
       };
     };
 

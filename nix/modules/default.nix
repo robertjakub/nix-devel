@@ -1,5 +1,7 @@
 {
-  checkmate-server = import ./checkmate-server.nix;
+  checkmate-backend = import ./checkmate-backend.nix;
+
+  checkmate-frontend = import ./checkmate-frontend.nix;
 
   checkmate-capture = import ./checkmate-capture.nix;
 
