@@ -2,16 +2,13 @@
 # Bump the pinned checkmate and checkmate-capture versions and repair their
 # hashes:
 #
-#   1. rewrite `version` in the package file (for server: the shared
-#      nix/pkgs/checkmate-src/package.nix, used by backend and frontend)
+#   1. rewrite `version` in the package files (server: backend and frontend)
 #   2. run `nix build .#<attr>`, take the `got: sha256-...` from each
 #      hash-mismatch failure, and write it into the matching hash slot
 #   3. finish with `nix flake check`
 #
-# Hash slots:
-#   server:  checkmate-src: source
-#            checkmate-backend: npmDepsHash
-#            checkmate-frontend: npmDepsHash
+# Hash slots, in file order:
+#   server:  backend and frontend: 1 = source (both files), 2 = npmDepsHash
 #   capture: 1 = source, 2 = vendorHash
 #
 # The client package-lock.json in nix/pkgs/checkmate-frontend is a repaired copy
@@ -59,9 +56,13 @@ is_pkg() {
   esac
 }
 
-pkg_file() { # file holding the version pin
+# Files holding the version pin (one line each).
+pkg_files() {
   case $1 in
-    server) echo nix/pkgs/checkmate-src/package.nix ;;
+    server)
+      echo nix/pkgs/checkmate-backend/package.nix
+      echo nix/pkgs/checkmate-frontend/package.nix
+      ;;
     capture) echo nix/pkgs/checkmate-capture/package.nix ;;
   esac
 }
@@ -82,9 +83,9 @@ pkg_repo() {
   esac
 }
 
-current_version() { # pkg -> version pinned in its package file
+current_version() { # pkg -> version pinned in its package files (first file)
   awk '/version = "/ { sub(/^.*version = "/, ""); sub(/".*/, ""); print; exit }' \
-    "$(pkg_file "$1")"
+    "$(pkg_files "$1" | head -n 1)"
 }
 
 list_versions() { # pkg -> all stable upstream versions, one per line
@@ -120,11 +121,12 @@ rewrite_file() { # file awk-program...
 
 bump_version() { # pkg version
   local pkg=$1 ver=$2 file
-  file=$(pkg_file "$pkg")
-  rewrite_file "$file" \
-    -v new="$ver" '
-    !done && /version = "/ { sub(/"[^"]*"/, "\"" new "\""); done = 1 }
-    { print }'
+  while read -r file; do
+    rewrite_file "$file" \
+      -v new="$ver" '
+      !done && /version = "/ { sub(/"[^"]*"/, "\"" new "\""); done = 1 }
+      { print }'
+  done < <(pkg_files "$pkg")
 }
 
 # Replaces the Nth `hash = "sha256-..."` / `*Hash = "sha256-..."` line.
@@ -138,28 +140,30 @@ set_hash() { # file occurrence new-hash
     { print }'
 }
 
-# Maps a failing fixed-output derivation to "file occurrence" of its hash.
-hash_target() { # pkg drv-path
+# Maps a failing fixed-output derivation to one or more "file occurrence"
+# lines. The upstream source hash is shared by backend and frontend, so a
+# source mismatch is written into both files.
+hash_targets() { # pkg drv-path
   local pkg=$1 drv=$2
   case $pkg in
     server)
       case $drv in
-        *checkmate-backend*npm-deps*) echo "nix/pkgs/checkmate-backend/package.nix 1" ;;
-        *checkmate-frontend*npm-deps*) echo "nix/pkgs/checkmate-frontend/package.nix 1" ;;
-        *) echo "$(pkg_file server) 1" ;;
+        *checkmate-backend*npm-deps*) echo "nix/pkgs/checkmate-backend/package.nix 2" ;;
+        *checkmate-frontend*npm-deps*) echo "nix/pkgs/checkmate-frontend/package.nix 2" ;;
+        *) pkg_files server | while read -r f; do echo "$f 1"; done ;;
       esac
       ;;
     capture)
       case $drv in
-        *go-modules*) echo "$(pkg_file capture) 2" ;;
-        *) echo "$(pkg_file capture) 1" ;;
+        *go-modules*) echo "$(pkg_files capture) 2" ;;
+        *) echo "$(pkg_files capture) 1" ;;
       esac
       ;;
   esac
 }
 
 fix_attr() { # pkg attr
-  local pkg=$1 attr=$2 out got drv target file occ attempt=1
+  local pkg=$1 attr=$2 out got drv file occ attempt=1
   while :; do
     echo ">> nix build .#$attr (attempt $attempt)"
     if out=$(nix build ".#$attr" 2>&1); then
@@ -175,11 +179,10 @@ fix_attr() { # pkg attr
       printf '%s\n' "$out" | tail -n 40 >&2
       return 1
     fi
-    target=$(hash_target "$pkg" "$drv")
-    file=${target% *}
-    occ=${target##* }
-    echo ">> $attr: writing $got into hash #$occ of $file ($(basename "$drv"))"
-    set_hash "$file" "$occ" "$got"
+    while read -r file occ; do
+      echo ">> $attr: writing $got into hash #$occ of $file ($(basename "$drv"))"
+      set_hash "$file" "$occ" "$got"
+    done < <(hash_targets "$pkg" "$drv")
     attempt=$((attempt + 1))
     [ "$attempt" -le 6 ] || die "$attr still hash-mismatches after 6 attempts"
   done

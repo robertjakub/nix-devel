@@ -46,8 +46,8 @@ and the bump is done by hand (set `version` and `rev` in
 Files touched:
 
 - `nix/pkgs/inbuxa-{server,admin,webmail,cli}/package.nix`
-- `nix/pkgs/checkmate-src/package.nix` (shared version and source hash for
-  backend and frontend), `nix/pkgs/checkmate-capture/package.nix`
+- `nix/pkgs/checkmate-backend/package.nix`, `nix/pkgs/checkmate-frontend/package.nix`
+  (version and source hash each), `nix/pkgs/checkmate-capture/package.nix`
 - `nix/pkgs/traefik-proxy-admin/package.nix`
 - `nix/pkgs/xcc/package.nix`, `nix/pkgs/apfel/package.nix`,
   `nix/pkgs/future-cyan-hyprcursor/package.nix`, `nix/pkgs/passcore/package.nix`
@@ -88,8 +88,8 @@ build to a slot using the derivation name:
 | inbuxa-admin | source | `npmDepsHash` | - |
 | inbuxa-webmail | source | `npmDeps` | - |
 | inbuxa-cli | source | - | - |
-| checkmate-backend | `checkmate-src` source (shared) | `npmDepsHash` | - |
-| checkmate-frontend | `checkmate-src` source (shared) | `npmDepsHash` | - |
+| checkmate-backend | source | `npmDepsHash` | - |
+| checkmate-frontend | source | `npmDepsHash` | - |
 | checkmate-capture | source | `vendorHash` | - |
 | traefik-proxy-admin | source | `pnpmDeps` | - |
 | xcc | source | - | - |

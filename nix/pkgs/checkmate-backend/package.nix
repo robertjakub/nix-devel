@@ -7,13 +7,20 @@
   unixtools,
 }:
 let
-  checkmate = import ../checkmate-src/package.nix { inherit fetchFromGitHub; };
+  version = "4.2.1";
+
+  source = fetchFromGitHub {
+    owner = "bluewave-labs";
+    repo = "Checkmate";
+    tag = "v${version}";
+    hash = "sha256-pfSEktlyUaUSRiUMoM6yjbjhqH8mi0VFwo5JzBFHwfQ=";
+  };
 in
 buildNpmPackage {
   pname = "checkmate-backend";
-  inherit (checkmate) version;
+  inherit version;
 
-  src = "${checkmate.src}/server";
+  src = "${source}/server";
 
   npmDepsHash = "sha256-4JTUe+KOj7lfLlvUUi4ph66rfvJUiWutahOf40Ff10c=";
 
@@ -37,7 +44,7 @@ buildNpmPackage {
   meta = {
     description = "Checkmate monitoring backend (API server)";
     homepage = "https://checkmate.so";
-    changelog = "https://github.com/bluewave-labs/Checkmate/releases/tag/v${checkmate.version}";
+    changelog = "https://github.com/bluewave-labs/Checkmate/releases/tag/v${version}";
     license = lib.licenses.agpl3Only;
     mainProgram = "checkmate-backend";
     maintainers = with lib.maintainers; [ robertjakub ];
