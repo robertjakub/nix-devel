@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
-# Bump the pinned checkmate-server and checkmate-capture versions and repair
-# their hashes:
+# Bump the pinned checkmate and checkmate-capture versions and repair their
+# hashes:
 #
-#   1. rewrite `version` in nix/pkgs/<dir>/package.nix
-#   2. run `nix build .#checkmate-<pkg>`, take the `got: sha256-...` from each
+#   1. rewrite `version` in the package file (for server: the shared
+#      nix/pkgs/checkmate-src/package.nix, used by backend and frontend)
+#   2. run `nix build .#<attr>`, take the `got: sha256-...` from each
 #      hash-mismatch failure, and write it into the matching hash slot
 #   3. finish with `nix flake check`
 #
-# Hash slots, in file order:
-#   server:  1 = source, 2 = backend npmDepsHash, 3 = client npmDepsHash
+# Hash slots:
+#   server:  checkmate-src: source
+#            checkmate-backend: npmDepsHash
+#            checkmate-frontend: npmDepsHash
 #   capture: 1 = source, 2 = vendorHash
 #
-# The client package-lock.json in nix/pkgs/checkmate is a repaired copy
+# The client package-lock.json in nix/pkgs/checkmate-frontend is a repaired copy
 # (upstream's lockfile lacks resolved/integrity fields). A bump does not
 # regenerate it: if upstream's client lockfile changed, repair it by hand.
 #
@@ -56,10 +59,18 @@ is_pkg() {
   esac
 }
 
-pkg_file() {
+pkg_file() { # file holding the version pin
   case $1 in
-    server) echo nix/pkgs/checkmate/package.nix ;;
+    server) echo nix/pkgs/checkmate-src/package.nix ;;
     capture) echo nix/pkgs/checkmate-capture/package.nix ;;
+  esac
+}
+
+# Flake attributes built for each package.
+pkg_attrs() {
+  case $1 in
+    server) echo "checkmate-backend checkmate-frontend" ;;
+    capture) echo "checkmate-capture" ;;
   esac
 }
 
@@ -127,33 +138,32 @@ set_hash() { # file occurrence new-hash
     { print }'
 }
 
-# Maps the failing fixed-output derivation to the hash slot it owns.
-hash_slot() { # pkg drv-path
+# Maps a failing fixed-output derivation to "file occurrence" of its hash.
+hash_target() { # pkg drv-path
   local pkg=$1 drv=$2
   case $pkg in
     server)
       case $drv in
-        *backend*npm-deps*) echo 2 ;;
-        *npm-deps*) echo 3 ;;
-        *) echo 1 ;;
+        *checkmate-backend*npm-deps*) echo "nix/pkgs/checkmate-backend/package.nix 1" ;;
+        *checkmate-frontend*npm-deps*) echo "nix/pkgs/checkmate-frontend/package.nix 1" ;;
+        *) echo "$(pkg_file server) 1" ;;
       esac
       ;;
     capture)
       case $drv in
-        *go-modules*) echo 2 ;;
-        *) echo 1 ;;
+        *go-modules*) echo "$(pkg_file capture) 2" ;;
+        *) echo "$(pkg_file capture) 1" ;;
       esac
       ;;
   esac
 }
 
-fix_hashes() { # pkg
-  local pkg=$1 file out got drv occ attempt=1
-  file=$(pkg_file "$pkg")
+fix_attr() { # pkg attr
+  local pkg=$1 attr=$2 out got drv target file occ attempt=1
   while :; do
-    echo ">> nix build .#checkmate-$pkg (attempt $attempt)"
-    if out=$(nix build ".#checkmate-$pkg" 2>&1); then
-      echo ">> checkmate-$pkg builds OK"
+    echo ">> nix build .#$attr (attempt $attempt)"
+    if out=$(nix build ".#$attr" 2>&1); then
+      echo ">> $attr builds OK"
       return 0
     fi
     got=$(printf '%s\n' "$out" | grep 'got:' | grep -oE 'sha256-[A-Za-z0-9+/=]+' | head -n 1 || true)
@@ -161,15 +171,24 @@ fix_hashes() { # pkg
       | grep 'hash mismatch in fixed-output derivation' \
       | grep -oE "'[^']+'" | head -n 1 | tr -d "'" || true)
     if [ -z "$got" ] || [ -z "$drv" ]; then
-      echo "!! checkmate-$pkg failed without a hash mismatch — tail of the build output:" >&2
+      echo "!! $attr failed without a hash mismatch — tail of the build output:" >&2
       printf '%s\n' "$out" | tail -n 40 >&2
       return 1
     fi
-    occ=$(hash_slot "$pkg" "$drv")
-    echo ">> checkmate-$pkg: writing $got into hash #$occ of $file ($(basename "$drv"))"
+    target=$(hash_target "$pkg" "$drv")
+    file=${target% *}
+    occ=${target##* }
+    echo ">> $attr: writing $got into hash #$occ of $file ($(basename "$drv"))"
     set_hash "$file" "$occ" "$got"
     attempt=$((attempt + 1))
-    [ "$attempt" -le 6 ] || die "checkmate-$pkg still hash-mismatches after 6 attempts"
+    [ "$attempt" -le 6 ] || die "$attr still hash-mismatches after 6 attempts"
+  done
+}
+
+fix_hashes() { # pkg
+  local pkg=$1 attr
+  for attr in $(pkg_attrs "$pkg"); do
+    fix_attr "$pkg" "$attr"
   done
 }
 

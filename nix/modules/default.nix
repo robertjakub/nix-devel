@@ -14,4 +14,6 @@
   inbuxa-admin = import ./inbuxa-admin.nix;
 
   inbuxa-webmail = import ./inbuxa-webmail.nix;
+
+  shuffle = import ./shuffle.nix;
 }

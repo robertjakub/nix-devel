@@ -6,7 +6,7 @@ go with them. Run them from the repository root.
 | App | Packages | Upstream |
 | --- | --- | --- |
 | `inbuxa-update` | `inbuxa-server`, `inbuxa-admin`, `inbuxa-webmail`, `inbuxa-cli` | Gitea `git.coffeylabs.org/inbuxa` |
-| `checkmate-update` | `checkmate-server`, `checkmate-capture` | GitHub `bluewave-labs` |
+| `checkmate-update` | `checkmate-backend`, `checkmate-frontend`, `checkmate-capture` | GitHub `bluewave-labs` |
 | `traefik-proxy-admin-update` | `traefik-proxy-admin` | GitHub `I-am-PUID-0` |
 | `pkgs-update` | `xcc`, `apfel`, `future-cyan-hyprcursor`, `passcore` (`nxlog-ce` check only) | plasma-gate, GitHub, GitLab |
 
@@ -46,7 +46,8 @@ and the bump is done by hand (set `version` and `rev` in
 Files touched:
 
 - `nix/pkgs/inbuxa-{server,admin,webmail,cli}/package.nix`
-- `nix/pkgs/checkmate/package.nix`, `nix/pkgs/checkmate-capture/package.nix`
+- `nix/pkgs/checkmate-src/package.nix` (shared version and source hash for
+  backend and frontend), `nix/pkgs/checkmate-capture/package.nix`
 - `nix/pkgs/traefik-proxy-admin/package.nix`
 - `nix/pkgs/xcc/package.nix`, `nix/pkgs/apfel/package.nix`,
   `nix/pkgs/future-cyan-hyprcursor/package.nix`, `nix/pkgs/passcore/package.nix`
@@ -69,7 +70,7 @@ To move to a new series, give the version explicitly:
 ```sh
 nix run .#inbuxa-update -- server 28.0.0
 nix run .#inbuxa-update -- server 28.0.0 admin 28.0.0   # several at once
-nix run .#checkmate-update -- server 5.0.0
+nix run .#checkmate-update -- server 5.0.0   # backend + frontend share one version
 nix run .#traefik-proxy-admin-update -- 2.0.0
 ```
 
@@ -87,7 +88,8 @@ build to a slot using the derivation name:
 | inbuxa-admin | source | `npmDepsHash` | - |
 | inbuxa-webmail | source | `npmDeps` | - |
 | inbuxa-cli | source | - | - |
-| checkmate-server | source | backend `npmDepsHash` | client `npmDepsHash` |
+| checkmate-backend | `checkmate-src` source (shared) | `npmDepsHash` | - |
+| checkmate-frontend | `checkmate-src` source (shared) | `npmDepsHash` | - |
 | checkmate-capture | source | `vendorHash` | - |
 | traefik-proxy-admin | source | `pnpmDeps` | - |
 | xcc | source | - | - |
@@ -109,7 +111,7 @@ Usual causes:
   against the old tag. Re-apply the change by hand to the new source, then
   regenerate the patch against the new tag.
 - **Upstream lockfile changed.** Checkmate's client `package-lock.json` in
-  `nix/pkgs/checkmate/` is a repaired copy (upstream's lacks
+  `nix/pkgs/checkmate-frontend/` is a repaired copy (upstream's lacks
   `resolved`/`integrity` fields). A bump does not regenerate it; if the
   client dependencies changed upstream, update that file by hand.
 - **Build errors in upstream code.** Read the log (`nix log <drv>`) and

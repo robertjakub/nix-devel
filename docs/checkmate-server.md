@@ -65,14 +65,15 @@ Bring your own proxy:
 }
 ```
 
-With `none`, serve `${config.services.dev.checkmate-server.package}/public` for the frontend, and proxy `/api/` and `/api-docs/` to `127.0.0.1:<settings.PORT>`.
+With `none`, serve `${config.services.dev.checkmate-server.frontendPackage}` for the frontend, and proxy `/api/` and `/api-docs/` to `127.0.0.1:<settings.PORT>`.
 
 ## Options
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `enable` | `false` | Enable the service. |
-| `package` | `pkgs.callPackage ../pkgs/checkmate/package.nix { }` | Package to run. |
+| `backendPackage` | `pkgs.callPackage ../pkgs/checkmate-backend/package.nix { }` | Backend (Node) package to run. |
+| `frontendPackage` | `pkgs.callPackage ../pkgs/checkmate-frontend/package.nix { }` | Static frontend package to serve. |
 | `reverseProxy` | `"nginx"` | `nginx`, `caddy`, or `none`. |
 | `vhostName` | `"checkmate-vhost"` | Virtual host name. With `caddy` it is the site address. |
 | `enableLocalDB` | `false` | Run MongoDB on `127.0.0.1:27017`. |

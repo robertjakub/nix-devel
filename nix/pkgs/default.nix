@@ -4,7 +4,9 @@ let
   xcc = pkgs.callPackage ./xcc/package.nix { };
 in
 {
-  checkmate-server = pkgs.callPackage ./checkmate/package.nix { };
+  checkmate-backend = pkgs.callPackage ./checkmate-backend/package.nix { };
+
+  checkmate-frontend = pkgs.callPackage ./checkmate-frontend/package.nix { };
 
   checkmate-capture = pkgs.callPackage ./checkmate-capture/package.nix { };
 
@@ -23,6 +25,10 @@ in
   inbuxa-webmail = pkgs.callPackage ./inbuxa-webmail/package.nix { };
 
   inbuxa-cli = pkgs.callPackage ./inbuxa-cli/package.nix { };
+
+  shuffle-backend = pkgs.callPackage ./shuffle-backend/package.nix { };
+
+  shuffle-frontend = pkgs.callPackage ./shuffle-frontend/package.nix { };
 
 }
 # passcore is Linux-only (meta.platforms excludes darwin); evaluating it on

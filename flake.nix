@@ -43,7 +43,7 @@
         {
           inbuxa-update = app "Bump inbuxa-* packages to newer upstream tags and repair their hashes"
             (import ./nix/apps/inbuxa.nix { inherit pkgs; });
-          checkmate-update = app "Bump checkmate-server and checkmate-capture and repair their hashes"
+          checkmate-update = app "Bump checkmate-backend, checkmate-frontend and checkmate-capture and repair their hashes"
             (import ./nix/apps/checkmate.nix { inherit pkgs; });
           traefik-proxy-admin-update = app "Bump traefik-proxy-admin and repair its hashes"
             (import ./nix/apps/traefik-proxy-admin.nix { inherit pkgs; });

@@ -49,7 +49,8 @@ Use the packages directly:
 
 ```nix
 environment.systemPackages = [
-  inputs.nix-devel.packages.${pkgs.system}.checkmate-server
+  inputs.nix-devel.packages.${pkgs.system}.checkmate-backend
+  inputs.nix-devel.packages.${pkgs.system}.checkmate-frontend
 ];
 ```
 
@@ -58,7 +59,7 @@ Or through the overlay, which exposes them under `pkgs.dev`:
 ```nix
 {
   nixpkgs.overlays = [ inputs.nix-devel.overlays.default ];
-  environment.systemPackages = [ pkgs.dev.checkmate-server ];
+  environment.systemPackages = [ pkgs.dev.checkmate-backend pkgs.dev.checkmate-frontend ];
 }
 ```
 
@@ -66,7 +67,7 @@ Or through the overlay, which exposes them under `pkgs.dev`:
 
 | Package | Module | Docs |
 | --- | --- | --- |
-| `checkmate-server` | `services.dev.checkmate-server` | [docs/checkmate-server.md](docs/checkmate-server.md) |
+| `checkmate-backend`, `checkmate-frontend` | `services.dev.checkmate-server` | [docs/checkmate-server.md](docs/checkmate-server.md) |
 | `checkmate-capture` | `services.dev.checkmate-capture` | [docs/checkmate-capture.md](docs/checkmate-capture.md) |
 | `traefik-proxy-admin` | `services.dev.traefik-proxy-admin` | [docs/traefik-proxy-admin.md](docs/traefik-proxy-admin.md) |
 | `nxlog-ce` | `services.dev.nxlog-ce` | [docs/nxlog-ce.md](docs/nxlog-ce.md) |
@@ -89,7 +90,8 @@ The `services.dev.apfel` module runs `apfel --serve` as a per-user LaunchAgent, 
 ## Build a package
 
 ```sh
-nix build .#checkmate-server
+nix build .#checkmate-backend
+nix build .#checkmate-frontend
 nix build .#checkmate-capture
 nix build .#traefik-proxy-admin
 nix build .#nxlog-ce

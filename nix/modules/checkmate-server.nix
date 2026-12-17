@@ -14,11 +14,18 @@ in
   options.services.dev.checkmate-server = {
     enable = lib.mkEnableOption "the Checkmate monitoring server";
 
-    package = lib.mkOption {
+    backendPackage = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.callPackage ../pkgs/checkmate/package.nix { };
-      defaultText = lib.literalExpression "pkgs.callPackage ../pkgs/checkmate/package.nix { }";
-      description = "Checkmate server package to run.";
+      default = pkgs.callPackage ../pkgs/checkmate-backend/package.nix { };
+      defaultText = lib.literalExpression "pkgs.callPackage ../pkgs/checkmate-backend/package.nix { }";
+      description = "Checkmate backend package to run.";
+    };
+
+    frontendPackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ../pkgs/checkmate-frontend/package.nix { };
+      defaultText = lib.literalExpression "pkgs.callPackage ../pkgs/checkmate-frontend/package.nix { }";
+      description = "Checkmate frontend package (static files) to serve.";
     };
 
     reverseProxy = lib.mkOption {
@@ -161,7 +168,7 @@ in
 
         DB_CONNECTION_STRING="$(<"$CREDENTIALS_DIRECTORY/MONGO_DB")" \
         JWT_SECRET="$(<"$CREDENTIALS_DIRECTORY/JWT_SECRET")" \
-        ${cfg.package}/startserver ${cfg.package}/backend/index.js
+        ${cfg.backendPackage}/bin/checkmate-backend ${cfg.backendPackage}/backend/index.js
       '';
     };
 
@@ -171,7 +178,7 @@ in
       virtualHosts.${cfg.vhostName} = {
         locations = {
           "/" = {
-            root = "${cfg.package}/public";
+            root = "${cfg.frontendPackage}";
             index = "index.html index.htm";
             tryFiles = "$uri $uri/ /index.html";
           };
@@ -190,7 +197,7 @@ in
     services.caddy = lib.mkIf (cfg.reverseProxy == "caddy") {
       enable = true;
       virtualHosts.${cfg.vhostName}.extraConfig = ''
-        root * ${cfg.package}/public
+        root * ${cfg.frontendPackage}
 
         handle /api/* {
           reverse_proxy ${backendURL}
