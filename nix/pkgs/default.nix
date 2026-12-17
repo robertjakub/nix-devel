@@ -30,6 +30,8 @@ in
 
   shuffle-frontend = pkgs.callPackage ./shuffle-frontend/package.nix { };
 
+  shuffle-orborus = pkgs.callPackage ./shuffle-orborus/package.nix { };
+
 }
 # passcore is Linux-only (meta.platforms excludes darwin); evaluating it on
 # darwin breaks `nix flake check`, so it is only exposed on Linux.
