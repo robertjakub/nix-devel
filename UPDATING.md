@@ -8,7 +8,7 @@ go with them. Run them from the repository root.
 | `inbuxa-update` | `inbuxa-server`, `inbuxa-admin`, `inbuxa-webmail`, `inbuxa-cli` | Gitea `git.coffeylabs.org/inbuxa` |
 | `checkmate-update` | `checkmate-backend`, `checkmate-frontend`, `checkmate-capture` | GitHub `bluewave-labs` |
 | `traefik-proxy-admin-update` | `traefik-proxy-admin` | GitHub `I-am-PUID-0` |
-| `pkgs-update` | `xcc`, `apfel`, `future-cyan-hyprcursor`, `passcore` (`nxlog-ce` check only) | plasma-gate, GitHub, GitLab |
+| `pkgs-update` | `xcc`, `apfel`, `splash`, `future-cyan-hyprcursor`, `passcore` (`nxlog-ce` check only) | plasma-gate, GitHub, GitLab |
 
 ## Quick start
 
@@ -49,7 +49,7 @@ Files touched:
 - `nix/pkgs/checkmate-backend/package.nix`, `nix/pkgs/checkmate-frontend/package.nix`
   (version and source hash each), `nix/pkgs/checkmate-capture/package.nix`
 - `nix/pkgs/traefik-proxy-admin/package.nix`
-- `nix/pkgs/xcc/package.nix`, `nix/pkgs/apfel/package.nix`,
+- `nix/pkgs/xcc/package.nix`, `nix/pkgs/apfel/package.nix`, `nix/pkgs/splash/package.nix`,
   `nix/pkgs/future-cyan-hyprcursor/package.nix`, `nix/pkgs/passcore/package.nix`
 
 Only the version, the rev (for the commit-pinned packages) and the hashes
@@ -94,6 +94,7 @@ build to a slot using the derivation name:
 | traefik-proxy-admin | source | `pnpmDeps` | - |
 | xcc | source | - | - |
 | apfel | source | SwiftPM deps (`outputHash`) | - |
+| splash | source | Python deps (`outputHash`) | - |
 | future-cyan-hyprcursor | source | - | - |
 | passcore | source | `npmDepsHash` (client) | - |
 

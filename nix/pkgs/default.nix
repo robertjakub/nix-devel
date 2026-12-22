@@ -40,8 +40,10 @@ in
 // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
   passcore = pkgs.callPackage ./passcore/package.nix { };
 }
-# apfel needs the host Command Line Tools and FoundationModels, so it is only
-# exposed on Darwin.
+# apfel needs the host Command Line Tools and FoundationModels, and splash
+# builds its Metal kernels with the host Xcode toolchain; both are only exposed
+# on Darwin.
 // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
   apfel = pkgs.callPackage ./apfel/package.nix { };
+  splash = pkgs.callPackage ./splash/package.nix { };
 }

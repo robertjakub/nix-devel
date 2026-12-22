@@ -3,6 +3,7 @@
 #
 #   xcc                     newest tarball on plasma-gate   (version, src hash)
 #   apfel                   newest stable GitHub tag        (version, src hash, swift deps hash)
+#   splash                  newest stable GitHub tag        (version, src hash, python deps hash)
 #   future-cyan-hyprcursor  head of the GitLab default branch (rev, version, src hash)
 #   passcore                head of GitHub master           (rev, version, src hash, npm deps hash)
 #   nxlog-ce                check only: no release tags, and its version is not
@@ -27,12 +28,12 @@
 #   nix run .#pkgs-update -- [PKG...]
 #       bump the listed packages (default: all bumpable ones) and fix hashes.
 #
-# Environment: none. Packages: xcc apfel future-cyan-hyprcursor passcore nxlog-ce
+# Environment: none. Packages: xcc apfel splash future-cyan-hyprcursor passcore nxlog-ce
 
 set -euo pipefail
 
-PKGS="xcc apfel future-cyan-hyprcursor passcore nxlog-ce"
-BUMPABLE="xcc apfel future-cyan-hyprcursor passcore"
+PKGS="xcc apfel splash future-cyan-hyprcursor passcore nxlog-ce"
+BUMPABLE="xcc apfel splash future-cyan-hyprcursor passcore"
 XCC_UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"
 
 die() { echo "pkgs-update: $*" >&2; exit 1; }
@@ -43,7 +44,7 @@ Usage:
   nix run .#pkgs-update -- [--check]
   nix run .#pkgs-update -- [PKG...]
 
-Packages: xcc apfel future-cyan-hyprcursor passcore nxlog-ce
+Packages: xcc apfel splash future-cyan-hyprcursor passcore nxlog-ce
 nxlog-ce is check-only. Run from the repository root.
 EOF
 }
@@ -107,6 +108,14 @@ latest_apfel() {
     | sort -uV | tail -n 1 || true
 }
 
+# splash tags are plain X.Y.Z, without a v prefix.
+latest_splash() {
+  gh_api "https://api.github.com/repos/incoai/splash/tags?per_page=100" \
+    | jq -r '.[].name' \
+    | sed -n 's/^\([0-9]*\.[0-9]*\.[0-9]*\)$/\1/p' \
+    | sort -uV | tail -n 1 || true
+}
+
 # Prints "<sha> <yyyy-mm-dd>" for the head of a repository's default branch.
 head_commit() { # gh|gl owner repo
   case $1 in
@@ -126,6 +135,8 @@ target() { # pkg
       printf '%s\t\n' "$(latest_xcc)" ;;
     apfel)
       printf '%s\t\n' "$(latest_apfel)" ;;
+    splash)
+      printf '%s\t\n' "$(latest_splash)" ;;
     future-cyan-hyprcursor)
       out=$(head_commit gl Pummelfisch future-cyan-hyprcursor) || return 1
       read -r sha date <<<"$out"

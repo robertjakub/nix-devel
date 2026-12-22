@@ -6,3 +6,7 @@ tmp/
 
 # direnv cache
 /.direnv/
+
+# Caches nix and the system python write when HOME points at the repository
+/.cache/
+/Library/
