@@ -2,6 +2,13 @@
 
 let
   xcc = pkgs.callPackage ./xcc/package.nix { };
+
+  # Google's prebuilt "Chrome for Testing" browser (linux64, linux-arm64,
+  # mac-x64, mac-arm64); chromium-headless wraps it in headless mode. This
+  # replaces the old backends -- nixpkgs chromium on Linux (a full source
+  # build) and google-chrome on Darwin. Chrome for Testing is unfree on every
+  # platform, so building these needs NIXPKGS_ALLOW_UNFREE=1.
+  chrome-for-testing = pkgs.callPackage ./chrome-for-testing/package.nix { };
 in
 {
   checkmate-backend = pkgs.callPackage ./checkmate-backend/package.nix { };
@@ -14,9 +21,15 @@ in
 
   inherit xcc;
 
+  inherit chrome-for-testing;
+
   nxlog-ce = pkgs.callPackage ./nxlog-ce/package.nix { inherit xcc; };
 
   future-cyan-hyprcursor = pkgs.callPackage ./future-cyan-hyprcursor/package.nix { };
+
+  chromium-headless = pkgs.callPackage ./chromium-headless/package.nix {
+    inherit chrome-for-testing;
+  };
 
   inbuxa-server = pkgs.callPackage ./inbuxa-server/package.nix { };
 
@@ -40,10 +53,10 @@ in
 // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
   passcore = pkgs.callPackage ./passcore/package.nix { };
 }
-# apfel needs the host Command Line Tools and FoundationModels, and splash
-# builds its Metal kernels with the host Xcode toolchain; both are only exposed
-# on Darwin.
-// pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+  # apfel needs the host Command Line Tools and FoundationModels, and splash
+  # builds its Metal kernels with the host Xcode toolchain; both are only exposed
+  # on Darwin.
+  // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
   apfel = pkgs.callPackage ./apfel/package.nix { };
   splash = pkgs.callPackage ./splash/package.nix { };
 }

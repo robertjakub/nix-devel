@@ -8,6 +8,10 @@
 #   passcore                head of GitHub master           (rev, version, src hash, npm deps hash)
 #   nxlog-ce                check only: no release tags, and its version is not
 #                           derivable from the master head, so bump it by hand
+#   chrome-for-testing      check only: newest Chrome for Testing stable
+#                           version; its four per-platform unpacked hashes make
+#                           auto-bumping impractical, so bump it by hand (see
+#                           the comment in nix/pkgs/chrome-for-testing/package.nix)
 #
 # Bump steps per package:
 #   1. rewrite `version` (and `rev` where the package tracks a commit)
@@ -28,11 +32,11 @@
 #   nix run .#pkgs-update -- [PKG...]
 #       bump the listed packages (default: all bumpable ones) and fix hashes.
 #
-# Environment: none. Packages: xcc apfel splash future-cyan-hyprcursor passcore nxlog-ce
+# Environment: none. Packages: xcc apfel splash future-cyan-hyprcursor passcore nxlog-ce chrome-for-testing
 
 set -euo pipefail
 
-PKGS="xcc apfel splash future-cyan-hyprcursor passcore nxlog-ce"
+PKGS="xcc apfel splash future-cyan-hyprcursor passcore nxlog-ce chrome-for-testing"
 BUMPABLE="xcc apfel splash future-cyan-hyprcursor passcore"
 XCC_UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"
 
@@ -44,8 +48,8 @@ Usage:
   nix run .#pkgs-update -- [--check]
   nix run .#pkgs-update -- [PKG...]
 
-Packages: xcc apfel splash future-cyan-hyprcursor passcore nxlog-ce
-nxlog-ce is check-only. Run from the repository root.
+Packages: xcc apfel splash future-cyan-hyprcursor passcore nxlog-ce chrome-for-testing
+nxlog-ce and chrome-for-testing are check-only. Run from the repository root.
 EOF
 }
 
@@ -116,6 +120,11 @@ latest_splash() {
     | sort -uV | tail -n 1 || true
 }
 
+latest_chrome_for_testing() {
+  curl -fsSL --max-time 30 https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json \
+    | jq -r '.channels.Stable.version' || true
+}
+
 # Prints "<sha> <yyyy-mm-dd>" for the head of a repository's default branch.
 head_commit() { # gh|gl owner repo
   case $1 in
@@ -137,6 +146,8 @@ target() { # pkg
       printf '%s\t\n' "$(latest_apfel)" ;;
     splash)
       printf '%s\t\n' "$(latest_splash)" ;;
+    chrome-for-testing)
+      printf '%s\t\n' "$(latest_chrome_for_testing)" ;;
     future-cyan-hyprcursor)
       out=$(head_commit gl Pummelfisch future-cyan-hyprcursor) || return 1
       read -r sha date <<<"$out"

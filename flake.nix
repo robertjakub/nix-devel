@@ -47,7 +47,7 @@
             (import ./nix/apps/checkmate.nix { inherit pkgs; });
           traefik-proxy-admin-update = app "Bump traefik-proxy-admin and repair its hashes"
             (import ./nix/apps/traefik-proxy-admin.nix { inherit pkgs; });
-          pkgs-update = app "Bump xcc, apfel, splash, future-cyan-hyprcursor, passcore and repair their hashes (nxlog-ce: check only)"
+          pkgs-update = app "Bump xcc, apfel, splash, future-cyan-hyprcursor, passcore and repair their hashes (nxlog-ce, chrome-for-testing: check only)"
             (import ./nix/apps/pkgs.nix { inherit pkgs; });
         });
 
