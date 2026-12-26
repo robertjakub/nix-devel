@@ -1,6 +1,6 @@
 # splash
 
-splash is a local inference engine for Apple silicon: it runs coding agents and OpenAI- or Anthropic-compatible applications on a single Mac, combining DFlash2 speculative decoding with Metal kernels, continuous batching and automatic memory management. The package builds upstream [incoai/splash](https://github.com/incoai/splash) 1.9.1 from source: the Metal kernels and the C++ engine with the host Xcode toolchain, and the release's Python runtime — the standalone CPython distribution the releases ship, with `install/requirements.txt` installed into it.
+splash is a local inference engine for Apple silicon: it runs coding agents and OpenAI- or Anthropic-compatible applications on a single Mac, combining DFlash2 speculative decoding with Metal kernels, continuous batching and automatic memory management. The package builds upstream [incoai/splash](https://github.com/incoai/splash) 1.9.2 from source: the Metal kernels and the C++ engine with the host Xcode toolchain, and the release's Python runtime — the standalone CPython distribution the releases ship, with `install/requirements.txt` installed into it.
 
 This package has no NixOS module and no nix-darwin module; it is a plain CLI package, the runtime the [Homebrew formula](https://github.com/incoai/homebrew-tap) installs. The desktop app (`Splash.dmg`) is not packaged.
 
@@ -23,7 +23,7 @@ nix build .#splash
 ./result/bin/splash serve --model unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M
 ```
 
-The first `serve` run downloads the model and its matching DFlash2 draft; later starts reuse both (see upstream's [storage requirements](https://github.com/incoai/splash/blob/1.9.1/docs/server.md)).
+The first `serve` run downloads the model and its matching DFlash2 draft; later starts reuse both (see upstream's [storage requirements](https://github.com/incoai/splash/blob/1.9.2/docs/server.md)).
 
 The build uses the host Xcode toolchain (`clang++`, `metal`, `metallib`) instead of a Nix-provided one, because the Metal compiler and the macOS SDK frameworks are not available inside the Nix sandbox. Like `apfel`, it sets `__noChroot` and depends on the host installation. The Python dependencies are fetched from PyPI during the build; their output is pinned by hash, so the result is reproducible even though the fetch is not sandboxed.
 
@@ -71,4 +71,4 @@ or, with the overlay:
 
 ## Source
 
-Fetched from GitHub at tag `1.9.1`.
+Fetched from GitHub at tag `1.9.2`.

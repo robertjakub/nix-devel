@@ -13,7 +13,7 @@
 # toolchain component is missing, Xcode fetches it from Apple
 # (xcodebuild -downloadComponent MetalToolchain), the step upstream's CI runs.
 let
-  version = "1.9.1";
+  version = "1.9.2";
 
   # Use the host Xcode toolchain and SDK. The darwin stdenv exports its own
   # SDKROOT / NIX_* compiler flags, which clash with the Makefile's xcrun
@@ -29,7 +29,7 @@ let
     owner = "incoai";
     repo = "splash";
     tag = version;
-    hash = "sha256-spA1W1jIZuoJV1B6WtF92xnao2GhHBA+x+H1UaxsoEU=";
+    hash = "sha256-FdUXUEyDVn+YunzdJ7Nbt0mMTF3BGglgva9LyBTnVOs=";
   };
 
   # The standalone CPython the release runtime ships; dev/tools/package.py pins
@@ -107,7 +107,7 @@ let
 
     outputHashAlgo = "sha256";
     outputHashMode = "recursive";
-    outputHash = "sha256-mBqxmgY6UNctmtVKt5itoFY1hBr9S5gKeWD+o1nhiNo=";
+    outputHash = "sha256-ZjvDXgjtDmLJ6/187kajfPc+b9AiqeCfIpV24IdSoO4=";
   };
 in
 stdenv.mkDerivation (finalAttrs: {
