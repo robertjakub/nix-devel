@@ -11,10 +11,12 @@ let
   chrome-for-testing = pkgs.callPackage ./chrome-for-testing/package.nix { };
 
   # Experimental Chromium 159 ported to aarch64-darwin: the fork under
-  # experiments/chromium-darwin (see its README). Non-hermetic: building it
-  # needs the host Xcode plus --option sandbox false --option
-  # build-users-group "". Free (bsd3), unlike the unfree Chrome for Testing
-  # artifacts. Lazy: only forced where referenced (the Darwin-only block).
+  # experiments/chromium-darwin (see its README). Non-hermetic: the build
+  # needs the host Xcode; the fork's chromium derivation sets __noChroot,
+  # which requires sandbox = relaxed (the nix-darwin default) -- build
+  # purely with `nix build .#chromium-darwin`. Free (bsd3), unlike the
+  # unfree Chrome for Testing artifacts. Lazy: only forced where referenced
+  # (the Darwin-only block).
   chromium-darwin = pkgs.lib.callPackageWith pkgs ../../experiments/chromium-darwin { };
 in
 {

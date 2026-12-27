@@ -31,15 +31,22 @@ delta against the pinned nixpkgs.
 
 ## Building
 
-The browser itself needs a non-hermetic build (host Xcode; GN SDK detection):
+Pure flake build, using the configured `sandbox = relaxed` (the nix-darwin
+default) -- no `--impure` and no option overrides:
 
 ```sh
-nix build --impure \
-  --option sandbox false \
-  --option build-users-group "" \
-  --keep-failed \
-  .#chromium-darwin
+nix build .#chromium-darwin --keep-failed --print-build-logs
 ```
+
+Why this works: the `chromium-unwrapped` derivation sets `__noChroot = true`
+(darwin-gated in `experiments/chromium-darwin/common.nix`), so under
+`sandbox = relaxed` **only that derivation** runs unsandboxed and can reach
+the host Xcode/SDK; all other derivations -- including the wrapper and the
+`apple-devtools-shims` package -- stay sandboxed. Strict `sandbox = true`
+rejects `__noChroot` derivations outright, so don't use it. The old
+`--option sandbox false --option build-users-group ""` overrides are no
+longer needed: the nix daemon + `nixbld` build users are what make
+sandboxing possible in the first place.
 
 Once `chromium-darwin` is in the store, the two wrapper packages are hermetic
 and build without flags:
