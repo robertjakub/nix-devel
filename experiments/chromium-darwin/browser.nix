@@ -12,9 +12,16 @@ mkChromiumDerivation (base: rec {
   packageName = "chromium";
   # chrome_sandbox is the Linux setuid sandbox helper; macOS uses the
   # built-in Seatbelt sandbox instead and does not build it.
-  buildTargets = [ "chrome" ] ++ lib.optionals stdenv.hostPlatform.isLinux [
-    "chrome_sandbox"
-  ];
+  buildTargets =
+    [ "chrome" ]
+    # Darwin port: build chromedriver alongside chrome so the experimental
+    # backend can pair a version-matched WebDriver driver with the browser.
+    ++ lib.optionals stdenv.hostPlatform.isDarwin [
+      "chromedriver"
+    ]
+    ++ lib.optionals stdenv.hostPlatform.isLinux [
+      "chrome_sandbox"
+    ];
 
   outputs = [
     "out"
@@ -52,6 +59,9 @@ mkChromiumDerivation (base: rec {
         # chrome_crashpad_handler does exist at top level on mac.
         cp -vLR "$buildPath/resources" "$libExecPath/"
         cp -v "$buildPath/chrome_crashpad_handler" "$libExecPath/"
+        # chromedriver is built on darwin only (see buildTargets); the mac gn
+        # target emits it top-level (out/Release/chromedriver).
+        cp -v "$buildPath/chromedriver" "$libExecPath/"
         # The browser binary only exists inside the assembled app bundle.
         # Copy it whole; cp -R keeps the framework's internal symlinks. The
         # wrapper (default.nix) execs Contents/MacOS/Chromium at its real

@@ -200,6 +200,15 @@ stdenv.mkDerivation {
 
       ln -s "$out/bin/chromium" "$out/bin/chromium-browser"
 
+      # Darwin port: chromedriver is built from the same source as the browser
+      # (exact version match); bake --browser-path so WebDriver clients find
+      # the paired bundle without extra flags. Guarded because only the
+      # darwin buildTargets include chromedriver.
+      if [ -e "${chromiumWV}/libexec/chromium/chromedriver" ]; then
+        makeWrapper "${chromiumWV}/libexec/chromium/chromedriver" "$out/bin/chromedriver" \
+          --add-flags "--browser-path=${browserBinary}"
+      fi
+
       mkdir -p "$out/share"
       for f in '${chromiumWV}'/share/*; do
         ln -s "$f" "$out/share/"

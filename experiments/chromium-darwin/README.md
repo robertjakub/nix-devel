@@ -87,7 +87,9 @@ Changed: `common.nix`, `browser.nix`, `default.nix`; added: three
   path keeps `@executable_path/../Frameworks/…` resolvable inside the bundle);
   Linux-only gtk3/gtk4/glib/gsettings/kerberos buildInputs and the
   `XDG_DATA_DIRS` export are gated; portable `ln -s SRC DIR` instead of the
-  GNU-only `ln -s -t`.
+  GNU-only `ln -s -t`. Also wraps `bin/chromedriver` (a darwin-only build
+  target, emitted top-level by the mac gn build) with `--browser-path` baked
+  in, pairing driver and browser by construction.
 
 ## Darwin patches (`patches/`, wired in `common.nix` under `isDarwin`)
 
