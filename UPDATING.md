@@ -8,7 +8,7 @@ go with them. Run them from the repository root.
 | `inbuxa-update` | `inbuxa-server`, `inbuxa-admin`, `inbuxa-webmail`, `inbuxa-cli` | Gitea `git.coffeylabs.org/inbuxa` |
 | `checkmate-update` | `checkmate-backend`, `checkmate-frontend`, `checkmate-capture` | GitHub `bluewave-labs` |
 | `traefik-proxy-admin-update` | `traefik-proxy-admin` | GitHub `I-am-PUID-0` |
-| `pkgs-update` | `xcc`, `apfel`, `splash`, `future-cyan-hyprcursor`, `passcore` (`nxlog-ce` check only) | plasma-gate, GitHub, GitLab |
+| `pkgs-update` | `xcc`, `apfel`, `splash`, `future-cyan-hyprcursor`, `passcore` (`nxlog-ce`, `chrome-for-testing` check only) | plasma-gate, GitHub, GitLab |
 
 ## Quick start
 
@@ -34,6 +34,12 @@ Add `--no-check` to skip the final `nix flake check`. `pkgs-update` has no
 has no release tags, so the updater only reports when the master head moves,
 and the bump is done by hand (set `version` and `rev` in
 `nix/pkgs/nxlog-ce/package.nix`, then fix the hash).
+
+`chrome-for-testing` is check-only as well: the updater reports when the
+Chrome for Testing stable version moves, and the bump is done by hand — set
+`version` and refresh the four per-platform hashes in
+`nix/pkgs/chrome-for-testing/package.nix` (the comment at the top of the
+file has the commands).
 
 ## What a bump does
 

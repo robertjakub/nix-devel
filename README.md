@@ -81,6 +81,9 @@ Or through the overlay, which exposes them under `pkgs.dev`:
 | `xcc` | none (build tool) | [docs/xcc.md](docs/xcc.md) |
 | `apfel` (macOS only) | `services.dev.apfel` (nix-darwin) | [docs/apfel.md](docs/apfel.md) |
 | `splash` (macOS only) | none (CLI) | [docs/splash.md](docs/splash.md) |
+| `chrome-for-testing` | none (browser binary) | [docs/chrome-for-testing.md](docs/chrome-for-testing.md) |
+| `chromium-headless` | none (CLI) | [docs/chrome-for-testing.md](docs/chrome-for-testing.md) |
+| `chromedriver` | none (WebDriver) | [docs/chromedriver.md](docs/chromedriver.md) |
 | `shuffle-backend` | `services.dev.shuffle-backend` | [docs/shuffle.md](docs/shuffle.md) |
 | `shuffle-frontend` | `services.dev.shuffle-frontend` | [docs/shuffle.md](docs/shuffle.md) |
 | `shuffle-orborus` | `services.dev.shuffle-orborus` | [docs/shuffle-orborus.md](docs/shuffle-orborus.md) |
@@ -96,6 +99,8 @@ The `inbuxa-*` packages come from the inbuxa mail stack (server, admin console, 
 `apfel` builds [Arthur-Ficial/apfel](https://github.com/Arthur-Ficial/apfel) from source. It is exposed only on Darwin. It needs an Apple Silicon Mac with macOS 26+ and Apple Intelligence, and it uses the host Command Line Tools rather than a Nix toolchain, so it is impure by design.
 
 `splash` builds [incoai/splash](https://github.com/incoai/splash) from source: the CLI runtime the Homebrew formula ships, the desktop app aside. It is exposed only on Darwin. It needs an Apple Silicon Mac with macOS 26.4+ and Xcode 26+ whose Metal toolchain component is installed (`xcodebuild -downloadComponent MetalToolchain`), and it builds the Metal kernels and engine with the host Xcode toolchain rather than a Nix one, so it is impure by design, like `apfel`.
+
+`chrome-for-testing` fetches Google's prebuilt Chrome for Testing binaries for Linux and macOS instead of building Chromium from source; `chromium-headless` is the same browser in headless mode. The license is unfree, so building them needs `NIXPKGS_ALLOW_UNFREE=1`. `chromedriver` is the version-matched WebDriver driver, packaged the same way.
 
 The `services.dev.apfel` module runs `apfel --serve` as a per-user LaunchAgent, because Apple Intelligence is only available in the logged-in user's session. Logs go to `~/Library/Logs/apfel.log`.
 
@@ -115,6 +120,9 @@ nix build .#inbuxa-webmail
 nix build .#inbuxa-cli
 nix build .#apfel      # aarch64-darwin only
 nix build .#splash     # aarch64-darwin only
+nix build .#chrome-for-testing
+nix build .#chromium-headless
+nix build .#chromedriver
 nix build .#shuffle-backend
 nix build .#shuffle-frontend
 nix build .#shuffle-orborus
