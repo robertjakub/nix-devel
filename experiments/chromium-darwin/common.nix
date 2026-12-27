@@ -131,11 +131,14 @@ let
   # Chromium needs. So the shims replace both with the full Xcode
   # install, while honouring a DEVELOPER_DIR that points elsewhere.
   #
-  # NOTE: the shims exec host binaries, so consumers of this package
-  # must build with the sandbox disabled and as a normal user, e.g.:
-  #   nix build --option sandbox false --option build-users-group "" ...
-  # This makes the build host-impure by design (like nixpkgs' darwin
-  # stdenv itself, which uses the host SDK).
+  # NOTE: the shims exec host binaries at *run* time (inside the chromium
+  # build), so the chromium derivation sets __noChroot (see the end of this
+  # file). With `sandbox = relaxed` that one derivation runs unsandboxed
+  # while everything else -- including this shim package, which only writes
+  # text files -- stays sandboxed. Strict `sandbox = true` rejects __noChroot
+  # derivations, so this port requires sandbox = relaxed. Build purely via
+  # the flake: nix build .#chromium-darwin
+  # (host-impure by design, like nixpkgs' darwin stdenv itself).
   appleDevTools = runCommand "apple-devtools-shims" { } ''
     mkdir -p $out/bin
     for tool in xcodebuild xcrun sw_vers codesign; do
@@ -1651,6 +1654,16 @@ stdenv.mkDerivation (
     "gnFlags"
     "buildTargets"
   ]
+  // lib.optionalAttrs stdenv.hostPlatform.isDarwin {
+    # Chromium's build shells out to the host's Apple tools (xcrun,
+    # xcodebuild, codesign -- via the appleDevTools shims put first on PATH
+    # in preConfigure) and reads the host Xcode/SDK for SDK detection.
+    # With `sandbox = relaxed` this derivation runs unsandboxed (__noChroot)
+    # while every other derivation stays sandboxed. Strict `sandbox = true`
+    # rejects __noChroot derivations outright, so this port requires
+    # sandbox = relaxed (the nix-darwin default).
+    __noChroot = true;
+  }
   // {
     passthru = base.passthru // (extraAttrs.passthru or { });
   }

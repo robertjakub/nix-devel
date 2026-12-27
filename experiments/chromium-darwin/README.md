@@ -20,25 +20,25 @@ Non-hermetic by design: GN's SDK detection and the Apple tools need the **host
 Xcode** (`/Applications/Xcode.app` + CLT). `xcode-select` may point anywhere —
 the in-tree shims rewrite `DEVELOPER_DIR` per tool.
 
+The chromium derivation sets `__noChroot = true` (darwin-gated in
+`common.nix`), so with `sandbox = relaxed` **only that derivation** runs
+unsandboxed; every other derivation (wrapper, shims, dependencies) stays
+sandboxed. Strict `sandbox = true` rejects `__noChroot` derivations, so keep
+`sandbox = relaxed` (the nix-darwin default). Build purely through the flake --
+no `--impure`, no option overrides:
+
 ```sh
-nix build --impure \
-  --option sandbox false \
-  --option build-users-group "" \
+nix build .#chromium-darwin \
   --keep-failed --print-build-logs \
-  -o result-chromium-darwin \
-  --expr '
-    let
-      lock = builtins.fromJSON (builtins.readFile "./flake.lock");
-      pkgs = import (builtins.fetchTree lock.nodes.nixpkgs.locked) { system = "aarch64-darwin"; };
-    in (pkgs.lib.callPackageWith pkgs ./experiments/chromium-darwin { })
-  '
+  -o result-chromium-darwin
 ```
 
-The expression's result is the **wrapper** (yields `bin/chromium`); append
-`.browser` to build only the unwrapped browser derivation. Full build: ~2–4.5 h
-on 18 cores (observed 1h55m–4h33m depending on machine state), tens of GB of
-`out/Release` scratch. Builders run as the nix daemon's user (root) because of
-`--option build-users-group ""`, so `--keep-failed` dirs are root-owned.
+(Add `--option sandbox relaxed` explicitly if your local `nix.conf` differs.)
+The result is the **wrapper** (yields `bin/chromium` + `bin/chromedriver`); the
+unwrapped browser derivation is its input. Full build: ~2–4.5 h on 18 cores
+(observed 1h55m–4h33m depending on machine state), tens of GB of `out/Release`
+scratch. Builds run as the daemon's `nixbld` users, so `--keep-failed` dirs are
+owned by those users.
 
 ## Diff vs pinned nixpkgs
 
@@ -101,8 +101,9 @@ Changed: `common.nix`, `browser.nix`, `default.nix`; added: three
 
 ## Known limitations
 
-- **Not hermetic**: needs host Xcode; cannot be sandboxed
-  (`--option sandbox false` required).
+- **Not hermetic**: needs host Xcode. The chromium derivation opts out of the
+  sandbox via `__noChroot`, which requires `sandbox = relaxed` (strict
+  `sandbox = true` rejects it); everything else stays sandboxed.
 - Smoke-tested **headless only**; GUI mode untested.
 - Built with defaults (chromium, not ungoogled; `enableWideVine = false`).
 - Tracks the nixpkgs chromium snapshot at copy time; rebasing onto newer
