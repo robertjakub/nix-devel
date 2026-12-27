@@ -1,0 +1,11 @@
+--- a/build/config/mac/BUILD.gn
++++ b/build/config/mac/BUILD.gn
+@@ -22,7 +22,7 @@
+     if (defined(_archs_mapping_os[current_cpu])) {
+       _archs_mapping_os_cpu = _archs_mapping_os[current_cpu]
+       clang_arch = _archs_mapping_os_cpu.clang_arch
+-      common_mac_flags += [ "--target=$clang_arch-apple-macos" ]
++      common_mac_flags += [ "--target=$clang_arch-apple-darwin" ]
+     }
+   }
+ 

@@ -1,0 +1,810 @@
+diff --git a/upstream/browser.nix b/fork/browser.nix
+index 269f858..4fd66c0 100644
+--- a/upstream/browser.nix
++++ b/fork/browser.nix
+@@ -1,5 +1,6 @@
+ {
+   lib,
++  stdenv,
+   mkChromiumDerivation,
+   chromiumVersionAtLeast,
+   enableWideVine,
+@@ -9,9 +10,10 @@
+ mkChromiumDerivation (base: rec {
+   name = "chromium-browser";
+   packageName = "chromium";
+-  buildTargets = [
++  # chrome_sandbox is the Linux setuid sandbox helper; macOS uses the
++  # built-in Seatbelt sandbox instead and does not build it.
++  buildTargets = [ "chrome" ] ++ lib.optionals stdenv.hostPlatform.isLinux [
+     "chrome_sandbox"
+-    "chrome"
+   ];
+ 
+   outputs = [
+@@ -23,13 +25,40 @@ mkChromiumDerivation (base: rec {
+ 
+   installPhase = ''
+     mkdir -p "$libExecPath"
+-    cp -v "$buildPath/"*.so "$buildPath/"*.pak "$buildPath/"*.bin "$libExecPath/"
+-    cp -v "$buildPath/libvulkan.so.1" "$libExecPath/"
+-    cp -v "$buildPath/vk_swiftshader_icd.json" "$libExecPath/"
++    # Shared libraries: .so on Linux, .dylib on macOS. Copy per file with an
++    # existence check because the set that exists differs per platform.
++    for f in "$buildPath/"*.so "$buildPath/"*.dylib "$buildPath/"*.pak "$buildPath/"*.bin; do
++      if [ -e "$f" ]; then
++        cp -v "$f" "$libExecPath/"
++      fi
++    done
++    # Vulkan loader/ICD: Linux-only (macOS renders through Metal/MoltenVK).
++    if [ -e "$buildPath/libvulkan.so.1" ]; then
++      cp -v "$buildPath/libvulkan.so.1" "$libExecPath/"
++      cp -v "$buildPath/vk_swiftshader_icd.json" "$libExecPath/"
++    fi
+     cp -v "$buildPath/icudtl.dat" "$libExecPath/"
+-    cp -vLR "$buildPath/locales" "$buildPath/resources" "$libExecPath/"
+-    cp -v "$buildPath/chrome_crashpad_handler" "$libExecPath/"
+-    cp -v "$buildPath/chrome" "$libExecPath/$packageName"
++    ${
++      if stdenv.hostPlatform.isLinux
++      then ''
++        cp -vLR "$buildPath/locales" "$buildPath/resources" "$libExecPath/"
++        cp -v "$buildPath/chrome_crashpad_handler" "$libExecPath/"
++        cp -v "$buildPath/chrome" "$libExecPath/$packageName"
++      ''
++      else ''
++        # Darwin port: macOS has no flat out/Release/locales directory; the
++        # locale .pak files ship as .lproj directories inside Chromium
++        # Framework.framework, which is part of the app bundle copied below.
++        # chrome_crashpad_handler does exist at top level on mac.
++        cp -vLR "$buildPath/resources" "$libExecPath/"
++        cp -v "$buildPath/chrome_crashpad_handler" "$libExecPath/"
++        # The browser binary only exists inside the assembled app bundle.
++        # Copy it whole; cp -R keeps the framework's internal symlinks. The
++        # wrapper (default.nix) execs Contents/MacOS/Chromium at its real
++        # path so @executable_path/../Frameworks resolves inside the bundle.
++        cp -vR "$buildPath/Chromium.app" "$libExecPath/"
++      ''
++    }
+ 
+     # Swiftshader
+     # See https://stackoverflow.com/a/4264351/263061 for the find invocation.
+@@ -41,11 +70,20 @@ mkChromiumDerivation (base: rec {
+       echo "Swiftshader files not found"
+     fi
+ 
++    # Linux setuid sandbox helper; not built on macOS (Seatbelt is built in).
++    # Always create the sandbox output directory: nix requires every declared
++    # output to exist after the build, and on macOS nothing else populates it
++    # (the last build completed every phase, then failed registration on the
++    # missing 'sandbox' output).
+     mkdir -p "$sandbox/bin"
+-    cp -v "$buildPath/chrome_sandbox" "$sandbox/bin/${sandboxExecutableName}"
++    if [ -e "$buildPath/chrome_sandbox" ]; then
++      cp -v "$buildPath/chrome_sandbox" "$sandbox/bin/${sandboxExecutableName}"
++    fi
+ 
+     mkdir -vp "$out/share/man/man1"
+-    cp -v "$buildPath/chrome.1" "$out/share/man/man1/$packageName.1"
++    if [ -e "$buildPath/chrome.1" ]; then
++      cp -v "$buildPath/chrome.1" "$out/share/man/man1/$packageName.1"
++    fi
+ 
+     for icon_file in chrome/app/theme/chromium/product_logo_*[0-9].png; do
+       num_and_suffix="''${icon_file##*logo_}"
+@@ -115,7 +153,7 @@ mkChromiumDerivation (base: rec {
+           emilylange
+         ];
+     license = if enableWideVine then lib.licenses.unfree else lib.licenses.bsd3;
+-    platforms = lib.platforms.linux;
++    platforms = lib.platforms.linux ++ lib.platforms.darwin;
+     mainProgram = "chromium";
+     hydraPlatforms = [
+       "aarch64-linux"
+diff --git a/upstream/common.nix b/fork/common.nix
+index 217fa63..5fa8d5b 100644
+--- a/upstream/common.nix
++++ b/fork/common.nix
+@@ -89,6 +89,8 @@
+   libffi,
+   libepoxy,
+   libevdev,
++  # darwin port:
++  runCommand, # builds the Apple developer tool shims
+   # postPatch:
+   glibc, # gconv + locale
+   # postFixup:
+@@ -118,6 +120,83 @@ let
+     ]
+   );
+ 
++  # Darwin port: Chromium's mac SDK detection (build/config/apple/
++  # sdk_info.py and friends) shells out to the Apple developer tools.
++  # They live in the host's /usr/bin, which is not on the PATH inside a
++  # Nix build, and the Apple tools need a usable DEVELOPER_DIR: the
++  # nixpkgs darwin stdenv points it at the hermetic apple-sdk package
++  # (needed by clang for the sysroot, but the ancient xcrun in there
++  # recursion-loops when asked for xcodebuild), and the host's
++  # xcode-select points at the Command Line Tools, which lack what
++  # Chromium needs. So the shims replace both with the full Xcode
++  # install, while honouring a DEVELOPER_DIR that points elsewhere.
++  #
++  # NOTE: the shims exec host binaries, so consumers of this package
++  # must build with the sandbox disabled and as a normal user, e.g.:
++  #   nix build --option sandbox false --option build-users-group "" ...
++  # This makes the build host-impure by design (like nixpkgs' darwin
++  # stdenv itself, which uses the host SDK).
++  appleDevTools = runCommand "apple-devtools-shims" { } ''
++    mkdir -p $out/bin
++    for tool in xcodebuild xcrun sw_vers codesign; do
++      {
++        echo '#!/bin/sh'
++        echo 'case "''${DEVELOPER_DIR:-}" in'
++        echo '  /nix/store/*apple-sdk*|"") DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer ;;'
++        echo 'esac'
++        echo 'export DEVELOPER_DIR'
++        echo "exec /usr/bin/$tool" ' "$@"'
++      } >"$out/bin/$tool"
++    done
++    {
++      echo '#!/bin/sh'
++      echo 'if [ "$1" = "-print-path" ]; then'
++      echo '  case "''${DEVELOPER_DIR:-}" in'
++      echo '    /nix/store/*apple-sdk*|"") echo /Applications/Xcode.app/Contents/Developer ;;'
++      echo '    *) echo "''${DEVELOPER_DIR}" ;;'
++      echo '  esac'
++      echo 'else'
++      echo '  exec /usr/bin/xcode-select "$@"'
++      echo 'fi'
++    } >"$out/bin/xcode-select"
++    # Darwin port: crashpad's mig_gen.py shells out to a bare `mig` (the
++    # Mach Interface Generator). It lives in the Command Line Tools —
++    # current Xcode.app has no usr/bin/mig — and mig resolves the SDK via
++    # DEVELOPER_DIR, so the stdenv's poisoned apple-sdk value has to be
++    # replaced here too (mig then still honors the explicit -isysroot).
++    {
++      echo '#!/bin/sh'
++      echo 'case "''${DEVELOPER_DIR:-}" in'
++      echo '  /nix/store/*apple-sdk*|"") DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer ;;'
++      echo 'esac'
++      echo 'export DEVELOPER_DIR'
++      echo 'for c in /Library/Developer/CommandLineTools/usr/bin/mig /usr/bin/mig; do'
++      echo '  if [ -x "$c" ]; then'
++      echo '    exec "$c" "$@"'
++      echo '  fi'
++      echo 'done'
++      echo 'echo "mig: not found" >&2'
++      echo 'exit 1'
++    } >"$out/bin/mig"
++    chmod +x "$out/bin/"*
++  '';
++
++  # Darwin port: third_party/node/node.gni resolves the node binary under a
++  # platform-specific directory (mac_arm64/node-darwin-arm64 on Apple Silicon
++  # macs; on Linux node.gni always uses linux/node-linux-x64). nixpkgs only
++  # linked the linux path, so ninja could not find node on Darwin.
++  nodeBinDir =
++    if stdenv.hostPlatform.isDarwin
++    then "mac_arm64/node-darwin-arm64"
++    else "linux/node-linux-x64";
++
++  # Darwin port: chromium resolves the TypeScript compiler under a
++  # platform-specific directory too (mac-arm64 on Apple Silicon macs).
++  tsPlatformDir =
++    if stdenv.hostPlatform.isDarwin
++    then "mac-arm64"
++    else "linux-amd64";
++
+   # The additional attributes for creating derivations based on the chromium
+   # source tree.
+   extraAttrs = buildFun base;
+@@ -294,6 +373,16 @@ let
+ 
+     # https://doc.rust-lang.org/error_codes/E0554.html
+     env.RUSTC_BOOTSTRAP = 1;
++
++    # Darwin port: cc_bindings_from_rs links librustc_driver via @rpath,
++    # but macOS Rust binaries carry no LC_RPATH commands (nixpkgs only
++    # rpath-fixes Rust binaries on Linux), so dyld aborts it with
++    # "no LC_RPATH's found" when chromium's build invokes it (the crubit
++    # rs_std binding actions). Add an rpath to the rustc lib dir that
++    # carries the exact librustc_driver dylib the binary references.
++    postFixup = lib.optionalString stdenv.hostPlatform.isDarwin ''
++      ${buildPackages.cctools}/bin/install_name_tool -add_rpath "${buildPackages.rustc.unwrapped}/lib" "$out/bin/cc_bindings_from_rs"
++    '';
+   });
+ 
+   gnrt = rustPlatform.buildRustPackage (finalAttrs: {
+@@ -370,6 +459,8 @@ let
+       platform:
+       if platform.isLinux then
+         "linux"
++      else if platform.isDarwin then
++        "mac"
+       else
+         throw "no chromium Rosetta Stone entry for os: ${platform.config}";
+   };
+@@ -502,13 +593,15 @@ let
+     ]
+     ++ lib.optionals (chromiumVersionAtLeast "154") [
+       cargo
+-    ];
++    ]
++    # Darwin port: put the Apple developer tool shims on PATH for every
++    # phase (gn gen and ninja both invoke Chromium's SDK detection).
++    ++ lib.optionals stdenv.hostPlatform.isDarwin [ appleDevTools ];
+ 
+     depsBuildBuild = [
+       buildPlatformLlvmStdenv
+       buildPlatformLlvmStdenv.cc
+       pkg-config
+-      libuuid
+     ]
+     # When cross-compiling, chromium builds a huge proportion of its
+     # components for both the `buildPlatform` (which it calls
+@@ -526,7 +619,6 @@ let
+       expat
+       libjpeg
+       snappy
+-      libcap
+       minizip
+       libwebp
+       libusb1
+@@ -541,11 +633,21 @@ let
+       nasm
+       nspr
+       nss
+-      util-linux
+-      alsa-lib
+       libkrb5
+       glib
+       gtk3
++      protobuf
++      curl
++      libffi
++    ]
++    # Linux-only: audio, X11, GL/VAAPI/GBM, input and capability
++    # plumbing. On Darwin these come from the system frameworks or are
++    # unused (chromium talks to CoreAudio/Metal instead).
++    ++ lib.optionals stdenv.hostPlatform.isLinux [
++      libuuid
++      libcap
++      util-linux
++      alsa-lib
+       dbus-glib
+       libxscrnsaver
+       libxcursor
+@@ -555,7 +657,6 @@ let
+       libGL
+       libgbm
+       pciutils
+-      protobuf
+       speechd-minimal
+       libxdamage
+       at-spi2-core
+@@ -564,18 +665,14 @@ let
+       libdrm
+       wayland
+       libxkbcommon
+-      curl
+       libepoxy
+-      libffi
+       libevdev
++      libpulseaudio
+     ]
+     ++ lib.optional systemdSupport systemdLibs
+     ++ lib.optionals cupsSupport [
+       libgcrypt
+       cups
+-    ]
+-    ++ [
+-      libpulseaudio
+     ];
+ 
+     buildInputs = [
+@@ -587,7 +684,6 @@ let
+       expat
+       libjpeg
+       snappy
+-      libcap
+       minizip
+       libwebp
+       libusb1
+@@ -602,11 +698,20 @@ let
+       nasm
+       nspr
+       nss
+-      util-linux
+-      alsa-lib
+       libkrb5
+       glib
+       gtk3
++      protobuf
++      curl
++      libffi
++    ]
++    # Linux-only: audio, X11, GL/VAAPI/GBM, input and capability
++    # plumbing. On Darwin these come from the system frameworks or are
++    # unused (chromium talks to CoreAudio/Metal instead).
++    ++ lib.optionals stdenv.hostPlatform.isLinux [
++      libcap
++      util-linux
++      alsa-lib
+       dbus-glib
+       libxscrnsaver
+       libxcursor
+@@ -617,7 +722,6 @@ let
+       dri-pkgconfig-stub
+       libgbm
+       pciutils
+-      protobuf
+       speechd-minimal
+       libxdamage
+       at-spi2-core
+@@ -626,23 +730,41 @@ let
+       libdrm
+       wayland
+       libxkbcommon
+-      curl
+       libepoxy
+-      libffi
+       libevdev
++      libpulseaudio
+     ]
+     ++ lib.optional systemdSupport systemdLibs
+     ++ lib.optionals cupsSupport [
+       libgcrypt
+       cups
+-    ]
+-    ++ [
+-      libpulseaudio
+     ];
+ 
+-    patches = [
++    patches = lib.optionals stdenv.hostPlatform.isLinux [
++      # Touches build/toolchain/linux/unbundle/BUILD.gn, which is only
++      # used by the Linux toolchain.
+       ./patches/cross-compile.patch
+     ]
++    ++ lib.optionals stdenv.hostPlatform.isDarwin [
++      # Darwin port: chromium's mac toolchain passes --target=<arch>-apple-macos
++      # (build/config/mac/BUILD.gn), but the nix cc-wrapper's default target is
++      # <arch>-apple-darwin, so every compile emits a cosmetic "multi-target
++      # compiler" warning. clang treats apple-macos and apple-darwin as aliases,
++      # so switching to apple-darwin is behavior-preserving and silences it.
++      ./patches/chromium-darwin-mac-target-triple.patch
++      # Darwin port: on mac, pkg-config runs with the macOS SDK as its
++      # sysroot, and RewritePath() in build/config/linux/pkg-config.py
++      # rebases every absolute -L/-I path under that sysroot. That corrupts
++      # nix-store library dirs (/nix/store/…/lib becomes
++      # <sysroot>/nix/store/…/lib), so ld64.lld dies with "directory not
++      # found". Leave nix store paths absolute.
++      ./patches/chromium-darwin-pkg-config-nix-store.patch
++      # Darwin port: disable the official-build-only verify_dynamic_libraries
++      # policy check (Apple-system-libs-only allowlists). Nix binaries link
++      # nix-store dylibs by design, so it can never pass; it killed the build
++      # at 98.9% on libaperitif.dylib / Chromium Helper.
++      ./patches/chromium-darwin-disable-mac-lib-verify.patch
++    ]
+     ++ lib.optionals (!chromiumVersionAtLeast "153") [
+       # Optional patch to use SOURCE_DATE_EPOCH in compute_build_timestamp.py (should be upstreamed):
+       # Stopped applying with M153 due to formatting.
+@@ -1048,24 +1170,34 @@ let
+           chmod -x third_party/dawn/third_party/webgpu-cts/tools/run_deno
+         fi
+ 
+-        # We want to be able to specify where the sandbox is via CHROME_DEVEL_SANDBOX
+-        substituteInPlace sandbox/linux/suid/client/setuid_sandbox_host.cc \
+-          --replace \
+-            'return sandbox_binary;' \
+-            'return base::FilePath(GetDevelSandboxPath());'
+-
+-        substituteInPlace services/audio/audio_sandbox_hook_linux.cc \
+-          --replace \
+-            '/usr/share/alsa/' \
+-            '${alsa-lib}/share/alsa/' \
+-          --replace \
+-            '/usr/lib/x86_64-linux-gnu/gconv/' \
+-            '${glibc}/lib/gconv/' \
+-          --replace \
+-            '/usr/share/locale/' \
+-            '${glibc}/share/locale/'
+-
+       ''
++      # Linux-only: setuid sandbox host path plus the alsa/gconv/locale
++      # substitutions. The if/else (rather than lib.optionalString) is
++      # deliberate: string interpolation is eager, so ${alsa-lib} and
++      # ${glibc} must not be forced on Darwin, where they do not exist.
++      + (
++        if stdenv.hostPlatform.isLinux then
++          ''
++            # We want to be able to specify where the sandbox is via CHROME_DEVEL_SANDBOX
++            substituteInPlace sandbox/linux/suid/client/setuid_sandbox_host.cc \
++              --replace \
++                'return sandbox_binary;' \
++                'return base::FilePath(GetDevelSandboxPath());'
++
++            substituteInPlace services/audio/audio_sandbox_hook_linux.cc \
++              --replace \
++                '/usr/share/alsa/' \
++                '${alsa-lib}/share/alsa/' \
++              --replace \
++                '/usr/lib/x86_64-linux-gnu/gconv/' \
++                '${glibc}/lib/gconv/' \
++              --replace \
++                '/usr/share/locale/' \
++                '${glibc}/share/locale/'
++          ''
++        else
++          ""
++      )
+       + ''
+         # Allow to put extensions into the system-path.
+         sed -i -e 's,/usr,/run/current-system/sw,' chrome/common/chrome_paths.cc
+@@ -1084,8 +1216,10 @@ let
+       ''
+       + ''
+         # Link to our own Node.js and Java (required during the build):
+-        mkdir -p third_party/node/linux/node-linux-x64/bin${lib.optionalString ungoogled " third_party/jdk/current/bin/"}
+-        ln -sf "${pkgsBuildHost.nodejs}/bin/node" third_party/node/linux/node-linux-x64/bin/node
++        # (Darwin port: nodeBinDir is the platform-specific directory that
++        # third_party/node/node.gni looks in.)
++        mkdir -p third_party/node/${nodeBinDir}/bin${lib.optionalString ungoogled " third_party/jdk/current/bin/"}
++        ln -sf "${pkgsBuildHost.nodejs}/bin/node" third_party/node/${nodeBinDir}/bin/node
+         ln -s "${pkgsBuildHost.jdk17_headless}/bin/java" third_party/jdk/current/bin/
+ 
+         # Allow building against system libraries in official builds
+@@ -1105,14 +1239,32 @@ let
+         ln -s "${buildPackages.rustc}/bin/rustc" third_party/rust-toolchain/bin/rustc
+       ''
+       + lib.optionalString (chromiumVersionAtLeast "154") ''
+-        mkdir -p third_party/typescript/linux-amd64/src
++        # Darwin port: tsPlatformDir is the platform-specific directory
++        # chromium's build looks in for the TypeScript compiler.
++        mkdir -p third_party/typescript/${tsPlatformDir}/src
+         ${
+           if chromiumVersionAtLeast "155" then "cp -rv" else "ln -sv"
+-        } ${buildPackages.typescript}/lib/typescript third_party/typescript/linux-amd64/src/lib
++        } ${buildPackages.typescript}/lib/typescript third_party/typescript/${tsPlatformDir}/src/lib
+       ''
+       + lib.optionalString (chromiumVersionAtLeast "155") ''
+-        chmod u+w -R third_party/typescript/linux-amd64/src/lib
+-        patch --strip=1 --directory=third_party/typescript/linux-amd64/src --input=../3pp/patches/typescript_native_preview.patch
++        chmod u+w -R third_party/typescript/${tsPlatformDir}/src/lib
++        patch --strip=1 --directory=third_party/typescript/${tsPlatformDir}/src --input=../3pp/patches/typescript_native_preview.patch
++      ''
++      + lib.optionalString stdenv.hostPlatform.isDarwin ''
++        # Darwin port: CIPD package chromium/gpu/angle-metal-shader-libraries
++        # (DEPS: src/ui/gl/resources/angle-metal, condition: checkout_mac and
++        # non_git_source) — precompiled ANGLE Metal shader libraries bundled
++        # into the .app by chrome_framework_resources. A real checkout gets
++        # it via gclient sync; nixpkgs never needed it (its chromium builds
++        # are Linux-only), so it is vendored under files/ here.
++        mkdir -p ui/gl/resources/angle-metal
++        cp ${./files/angle-metal/gpu_shader_cache.bin} ui/gl/resources/angle-metal/gpu_shader_cache.bin
++        # Darwin port: linker_driver.py generates dSYMs by shelling out to
++        # ../../tools/clang/dsymutil/bin/dsymutil (populated by the prebuilt
++        # clang in a real checkout; nixpkgs' Linux builds never hit this).
++        # Point it at LLVM's dsymutil instead.
++        mkdir -p tools/clang/dsymutil/bin
++        ln -sf "${buildPackages.rustc.llvmPackages.llvm}/bin/dsymutil" tools/clang/dsymutil/bin/dsymutil
+       ''
+       + lib.optionalString (chromiumVersionAtLeast "154") ''
+ 
+@@ -1189,16 +1341,26 @@ let
+         v8_target_cpu = chromiumRosettaStone.cpu stdenv.hostPlatform;
+         target_os = chromiumRosettaStone.os stdenv.hostPlatform;
+ 
++        # (custom_toolchain/host_toolchain moved to the Linux-only merge
++        # below: the unbundle toolchain is Linux-only.)
++        # We only build those specific toolchains when we cross-compile, as native non-cross-compilations would otherwise
++        # end up building much more things than they need to (roughly double the build steps and time/compute):
++      }
++      // lib.optionalAttrs stdenv.hostPlatform.isLinux {
+         # Build Chromium using the system toolchain (for Linux distributions):
+         #
+         # What you would expect to be called "target_toolchain" is
+         # actually called either "default_toolchain" or "custom_toolchain",
+         # depending on which part of the codebase you are in; see:
+         # https://github.com/chromium/chromium/blob/d36462cc9279464395aea5e65d0893d76444a296/build/config/BUILDCONFIG.gn#L17-L44
++        #
++        # Darwin port: the unbundle toolchain is a Linux gcc-style toolchain
++        # for system-library builds. On Darwin it must not override the mac
++        # toolchain selection, or mac_app_bundle targets fail with
++        # "copy_bundle_data tool not defined" (and the whole build would go
++        # through a Linux toolchain).
+         custom_toolchain = "//build/toolchain/linux/unbundle:default";
+         host_toolchain = "//build/toolchain/linux/unbundle:default";
+-        # We only build those specific toolchains when we cross-compile, as native non-cross-compilations would otherwise
+-        # end up building much more things than they need to (roughly double the build steps and time/compute):
+       }
+       // lib.optionalAttrs (stdenv.buildPlatform != stdenv.hostPlatform) {
+         host_toolchain = "//build/toolchain/linux/unbundle:host";
+@@ -1234,9 +1396,25 @@ let
+         # Widevine in this drv is a bit more complex than just that. See Widevine patch somewhere above.
+         enable_widevine = true;
+       }
+-      // {
+-        # Provides the enable-webrtc-pipewire-capturer flag to support Wayland screen capture:
++      // lib.optionalAttrs stdenv.hostPlatform.isLinux {
++        # Darwin port: provides the enable-webrtc-pipewire-capturer flag to
++        # support Wayland screen capture. On Darwin the pipewire targets it
++        # pulls in do not exist (gn: unresolved
++        # //third_party/webrtc/modules/portal:pipewire_all), so keep it
++        # Linux-only.
+         rtc_use_pipewire = true;
++      }
++      // lib.optionalAttrs stdenv.hostPlatform.isDarwin {
++        # Darwin port: nixpkgs' rustc emits objects with a macOS 14.0
++        # deployment target; ld64.lld rejects them when linking against
++        # chromium's default 13.0 ("has version 14.0.0, which is newer than
++        # target minimum of 13.0.0"). mac_min_system_version must be >=
++        # mac_deployment_target, so bump both.
++        mac_deployment_target = "14.0";
++        mac_min_system_version = "14.0";
++      }
++      // {
++        # (rtc_use_pipewire moved to the Linux-only merge above.)
+         # Disable PGO because the profile data requires a newer compiler version (LLVM 14 isn't sufficient):
+         chrome_pgo_phase = 0;
+         clang_base_path = "${llvmCcAndBintools}";
+@@ -1264,9 +1442,14 @@ let
+ 
+         # LLVM < v21 does not support --warning-suppression-mappings yet:
+         clang_warning_suppression_file = "";
+-
++      }
++      // lib.optionalAttrs stdenv.hostPlatform.isLinux {
+         # To fix the build as we don't provide libffi_pic.a
+         # (ld.lld: error: unable to find library -l:libffi_pic.a):
++        # Darwin port: use_system_libffi is declared in
++        # build/config/linux/libffi/BUILD.gn, which mac builds never load;
++        # passing it anyway makes gn warn, and nixpkgs fails the build on
++        # any gn WARNING.
+         use_system_libffi = true;
+       }
+       // lib.optionalAttrs (!chromiumVersionAtLeast "154") {
+@@ -1291,12 +1474,17 @@ let
+         enable_hangout_services_extension = true;
+         ffmpeg_branding = "Chrome";
+       }
+-      // lib.optionalAttrs stdenv.hostPlatform.isAarch64 {
++      // lib.optionalAttrs (stdenv.hostPlatform.isLinux && stdenv.hostPlatform.isAarch64) {
+         # Enable v4l2 video decoder for hardware acceleratation on aarch64:
++        # (darwin port: v4l2 is Linux-only; on aarch64-darwin this flag
++        # trips media/gpu's assert(is_linux || is_chromeos))
+         use_vaapi = false;
+         use_v4l2_codec = true;
+       }
+-      // {
++      // lib.optionalAttrs stdenv.hostPlatform.isLinux {
++        # Darwin port: PulseAudio is Linux-only; macOS audio goes through
++        # CoreAudio. Setting these on Darwin makes chromium pkg-config for
++        # libpulse, which does not exist there (gn gen fails).
+         use_pulseaudio = true;
+         link_pulseaudio = true;
+       }
+@@ -1308,8 +1496,22 @@ let
+       // (extraAttrs.gnFlags or { })
+     );
+ 
++    # Darwin port: put the apple-devtools shims first on PATH from inside
++    # the build (see appleDevTools above). The shims replace the stdenv's
++    # hermetic apple-sdk DEVELOPER_DIR with the host Xcode for the Apple
++    # tools, which Chromium's SDK detection shells out to.
+     preConfigure =
+-      lib.optionalString (!isElectron) ''
++      lib.optionalString stdenv.hostPlatform.isDarwin ''
++        # Put the shims first on PATH from inside the build: the nixpkgs
++        # stdenv puts apple-sdk's usr/bin (an ancient xcrun that
++        # recursion-loops when DEVELOPER_DIR points at it) on PATH, and
++        # GN's exec_script children must find the shims first. The shims
++        # replace the stdenv's hermetic apple-sdk DEVELOPER_DIR with the
++        # real Xcode for the Apple tools; the build environment keeps the
++        # stdenv value (clang uses it for the sysroot).
++        export PATH="${appleDevTools}/bin:$PATH"
++      ''
++      + lib.optionalString (!isElectron) ''
+         (
+           cd third_party/node
+           grep patch update_npm_deps | sh
+@@ -1334,6 +1536,12 @@ let
+         ${lib.getExe gnrt} gen --for-std "third_party/rust-toolchain/lib/rustlib/src/rust"
+       '';
+ 
++    # Darwin port: same DEVELOPER_DIR for the ninja phase (buildPhase runs
++    # `runHook preBuild`; the hook is otherwise undefined).
++    preBuild = lib.optionalString stdenv.hostPlatform.isDarwin ''
++      export PATH="${appleDevTools}/bin:$PATH"
++    '';
++
+     configurePhase = ''
+       runHook preConfigure
+ 
+@@ -1399,23 +1607,32 @@ let
+         runHook postBuild
+       '';
+ 
+-    postFixup = ''
+-      # Make sure that libGLESv2 and libvulkan are found by dlopen in both chromium binary and ANGLE libGLESv2.so.
+-      # libpci (from pciutils) is needed by dlopen in angle/src/gpu_info_util/SystemInfo_libpci.cpp
+-      for chromiumBinary in "$libExecPath/$packageName" "$libExecPath/libGLESv2.so"; do
+-        patchelf --set-rpath "${
+-          lib.makeLibraryPath [
+-            libGL
+-            vulkan-loader
+-            pciutils
+-          ]
+-        }:$(patchelf --print-rpath "$chromiumBinary")" "$chromiumBinary"
+-      done
+-
+-      # replace bundled vulkan-loader
+-      rm "$libExecPath/libvulkan.so.1"
+-      ln -s -t "$libExecPath" "${lib.getLib vulkan-loader}/lib/libvulkan.so.1"
+-    '';
++    # Rpath fixing for the Linux ELF build (the binary dlopen's libGL,
++    # libvulkan and libpci at runtime). Darwin builds link against system
++    # frameworks instead; the if/else is deliberate because string
++    # interpolation is eager and would force libGL/vulkan-loader/pciutils
++    # (and their Linux-only metadata) on Darwin.
++    postFixup =
++      if stdenv.hostPlatform.isLinux then
++        ''
++          # Make sure that libGLESv2 and libvulkan are found by dlopen in both chromium binary and ANGLE libGLESv2.so.
++          # libpci (from pciutils) is needed by dlopen in angle/src/gpu_info_util/SystemInfo_libpci.cpp
++          for chromiumBinary in "$libExecPath/$packageName" "$libExecPath/libGLESv2.so"; do
++            patchelf --set-rpath "${
++              lib.makeLibraryPath [
++                libGL
++                vulkan-loader
++                pciutils
++              ]
++            }:$(patchelf --print-rpath "$chromiumBinary")" "$chromiumBinary"
++          done
++
++          # replace bundled vulkan-loader
++          rm "$libExecPath/libvulkan.so.1"
++          ln -s -t "$libExecPath" "${lib.getLib vulkan-loader}/lib/libvulkan.so.1"
++        ''
++      else
++        "";
+ 
+     passthru = {
+       updateScript = ./update.mjs;
+diff --git a/upstream/default.nix b/fork/default.nix
+index 3880f92..0781669 100644
+--- a/upstream/default.nix
++++ b/fork/default.nix
+@@ -103,7 +103,9 @@ stdenv.mkDerivation {
+     ed
+   ];
+ 
+-  buildInputs = [
++  # Darwin port: these are Linux runtime deps (XDG/gsettings/kerberos); on
++  # macOS they would needlessly pull gtk3/gtk4 into the closure.
++  buildInputs = lib.optionals stdenv.hostPlatform.isLinux [
+     # needed for GSETTINGS_SCHEMAS_PATH
+     gsettings-desktop-schemas
+     glib
+@@ -124,15 +126,28 @@ stdenv.mkDerivation {
+ 
+   buildCommand =
+     let
+-      browserBinary = "${chromiumWV}/libexec/chromium/chromium";
+-      libPath = lib.makeLibraryPath [
+-        libva
+-        pipewire
+-        wayland
+-        gtk3
+-        gtk4
+-        libkrb5
+-      ];
++      # Darwin port: on macOS the browser binary only exists inside the app
++      # bundle that browser.nix installs; exec it at its real path inside the
++      # bundle so @executable_path/../Frameworks resolves correctly.
++      browserBinary =
++        if stdenv.hostPlatform.isLinux
++        then "${chromiumWV}/libexec/chromium/chromium"
++        else "${chromiumWV}/libexec/chromium/Chromium.app/Contents/MacOS/Chromium";
++      # LD_LIBRARY_PATH plumbing for the Linux ELF build; libva/pipewire/
++      # wayland are Linux-only. Darwin uses runpath (set up by the stdenv),
++      # so there is nothing to append there. The if/else keeps those
++      # Linux-only packages from being forced on Darwin.
++      libPath =
++        if stdenv.hostPlatform.isLinux
++        then lib.makeLibraryPath [
++          libva
++          pipewire
++          wayland
++          gtk3
++          gtk4
++          libkrb5
++        ]
++        else "";
+ 
+     in
+     ''
+@@ -166,8 +181,10 @@ stdenv.mkDerivation {
+       # libredirect causes chromium to deadlock on startup
+       export LD_PRELOAD="\$(echo -n "\$LD_PRELOAD" | ${coreutils}/bin/tr ':' '\n' | ${gnugrep}/bin/grep -v /lib/libredirect\\\\.so$ | ${coreutils}/bin/tr '\n' ':')"
+ 
+-      export XDG_DATA_DIRS=$XDG_ICON_DIRS:$GSETTINGS_SCHEMAS_PATH\''${XDG_DATA_DIRS:+:}\$XDG_DATA_DIRS
+-
++    ''
++    + lib.optionalString stdenv.hostPlatform.isLinux ''
++      # Linux-only runtime plumbing (gsettings schemas + XDG icon dirs).
++      export XDG_DATA_DIRS=$XDG_ICON_DIRS:$GSETTINGS_SCHEMAS_PATH''${XDG_DATA_DIRS:+:}\$XDG_DATA_DIRS
+     ''
+     + lib.optionalString (!xdg-utils.meta.broken) ''
+       # Mainly for xdg-open but also other xdg-* tools (this is only a fallback; \$PATH is suffixed so that other implementations can be used):
+@@ -185,7 +202,7 @@ stdenv.mkDerivation {
+ 
+       mkdir -p "$out/share"
+       for f in '${chromiumWV}'/share/*; do
+-        ln -s -t "$out/share/" "$f"
++        ln -s "$f" "$out/share/"
+       done
+     '';
+ 
+diff --git afork/files/angle-metal/gpu_shader_cache.bin b/fork/files/angle-metal/gpu_shader_cache.bin
+new file mode 100644
+index 0000000..5fdf105
+Binary files /dev/null and b/fork/files/angle-metal/gpu_shader_cache.bin differ
+diff --git afork/patches/chromium-darwin-disable-mac-lib-verify.patch b/fork/patches/chromium-darwin-disable-mac-lib-verify.patch
+new file mode 100644
+index 0000000..3f6a7a6
+--- /dev/null
++++ b/fork/patches/chromium-darwin-disable-mac-lib-verify.patch
+@@ -0,0 +1,16 @@
++--- a/chrome/BUILD.gn
+++++ b/chrome/BUILD.gn
++@@ -494,7 +494,12 @@
++   chrome_framework_name = chrome_product_full_name + " Framework"
++   chrome_framework_version = chrome_version_full
++ 
++-  verify_dynamic_libraries = !is_component_build && !is_asan && !is_ubsan_any
+++  # nix port: verify_dynamic_libraries.py enforces the official-build
+++  # policy that binaries may only link Apple system libraries (the
+++  # allowlists say not to extend them without security-team sign-off).
+++  # Nix builds link nix-store dylibs by design, so the check can never
+++  # pass here; disable it.
+++  verify_dynamic_libraries = false
++   if (host_os == "mac") {
++     objdump_path = mac_bin_path
++   } else {
+diff --git afork/patches/chromium-darwin-mac-target-triple.patch b/fork/patches/chromium-darwin-mac-target-triple.patch
+new file mode 100644
+index 0000000..c65889d
+--- /dev/null
++++ b/fork/patches/chromium-darwin-mac-target-triple.patch
+@@ -0,0 +1,11 @@
++--- a/build/config/mac/BUILD.gn
+++++ b/build/config/mac/BUILD.gn
++@@ -22,7 +22,7 @@
++     if (defined(_archs_mapping_os[current_cpu])) {
++       _archs_mapping_os_cpu = _archs_mapping_os[current_cpu]
++       clang_arch = _archs_mapping_os_cpu.clang_arch
++-      common_mac_flags += [ "--target=$clang_arch-apple-macos" ]
+++      common_mac_flags += [ "--target=$clang_arch-apple-darwin" ]
++     }
++   }
++ 
+diff --git afork/patches/chromium-darwin-pkg-config-nix-store.patch b/fork/patches/chromium-darwin-pkg-config-nix-store.patch
+new file mode 100644
+index 0000000..7ca8513
+--- /dev/null
++++ b/fork/patches/chromium-darwin-pkg-config-nix-store.patch
+@@ -0,0 +1,13 @@
++--- a/build/config/linux/pkg-config.py
+++++ b/build/config/linux/pkg-config.py
++@@ -98,6 +98,10 @@
++ def RewritePath(path, strip_prefix, sysroot):
++     """Rewrites a path by stripping the prefix and prepending the sysroot."""
++     if os.path.isabs(path) and not path.startswith(sysroot):
+++        # Nix store paths are already absolute and live outside the sysroot;
+++        # rebasing them under it would yield nonexistent directories.
+++        if path.startswith("/nix/store"):
+++            return path
++         if path.startswith(strip_prefix):
++             path = path[len(strip_prefix) :]
++         path = path.lstrip('/')

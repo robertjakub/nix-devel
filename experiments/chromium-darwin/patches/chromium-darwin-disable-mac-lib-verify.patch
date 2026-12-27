@@ -1,0 +1,16 @@
+--- a/chrome/BUILD.gn
++++ b/chrome/BUILD.gn
+@@ -494,7 +494,12 @@
+   chrome_framework_name = chrome_product_full_name + " Framework"
+   chrome_framework_version = chrome_version_full
+ 
+-  verify_dynamic_libraries = !is_component_build && !is_asan && !is_ubsan_any
++  # nix port: verify_dynamic_libraries.py enforces the official-build
++  # policy that binaries may only link Apple system libraries (the
++  # allowlists say not to extend them without security-team sign-off).
++  # Nix builds link nix-store dylibs by design, so the check can never
++  # pass here; disable it.
++  verify_dynamic_libraries = false
+   if (host_os == "mac") {
+     objdump_path = mac_bin_path
+   } else {
