@@ -9,6 +9,13 @@ let
   # build) and google-chrome on Darwin. Chrome for Testing is unfree on every
   # platform, so building these needs NIXPKGS_ALLOW_UNFREE=1.
   chrome-for-testing = pkgs.callPackage ./chrome-for-testing/package.nix { };
+
+  # Experimental Chromium 159 ported to aarch64-darwin: the fork under
+  # experiments/chromium-darwin (see its README). Non-hermetic: building it
+  # needs the host Xcode plus --option sandbox false --option
+  # build-users-group "". Free (bsd3), unlike the unfree Chrome for Testing
+  # artifacts. Lazy: only forced where referenced (the Darwin-only block).
+  chromium-darwin = pkgs.lib.callPackageWith pkgs ../../experiments/chromium-darwin { };
 in
 {
   checkmate-backend = pkgs.callPackage ./checkmate-backend/package.nix { };
@@ -30,6 +37,8 @@ in
   chromium-headless = pkgs.callPackage ./chromium-headless/package.nix {
     inherit chrome-for-testing;
   };
+
+  chromedriver = pkgs.callPackage ./chromedriver/package.nix { };
 
   inbuxa-server = pkgs.callPackage ./inbuxa-server/package.nix { };
 
@@ -53,10 +62,30 @@ in
 // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
   passcore = pkgs.callPackage ./passcore/package.nix { };
 }
-  # apfel needs the host Command Line Tools and FoundationModels, and splash
-  # builds its Metal kernels with the host Xcode toolchain; both are only exposed
-  # on Darwin.
+  # apfel needs the host Command Line Tools and FoundationModels, splash
+  # builds its Metal kernels with the host Xcode toolchain, and the
+  # chromium-darwin port needs a non-hermetic build against the host Xcode
+  # (experiments/chromium-darwin/README.md); these are only exposed on Darwin.
   // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
   apfel = pkgs.callPackage ./apfel/package.nix { };
   splash = pkgs.callPackage ./splash/package.nix { };
+
+  inherit chromium-darwin;
+
+  chromium-headless-experimental =
+    pkgs.callPackage ./chromium-headless/package.nix {
+      inherit chrome-for-testing;
+      experimentalBrowser = chromium-darwin;
+    };
+
+  # Same source build as chromium-darwin => chromedriver and browser are
+  # version-matched by construction; the fork's wrapper already bakes
+  # --browser-path into bin/chromedriver, so WebDriver clients need no
+  # binary capability.
+  chromedriver-experimental = pkgs.runCommand "chromedriver-experimental" {
+    nativeBuildInputs = [ pkgs.coreutils ];
+  } ''
+    mkdir -p $out/bin
+    ln -s ${chromium-darwin}/bin/chromedriver $out/bin/chromedriver
+  '';
 }
