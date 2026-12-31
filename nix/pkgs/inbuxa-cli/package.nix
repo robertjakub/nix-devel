@@ -7,14 +7,14 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "inbuxa-cli";
-  version = "27.1-rc.4";
+  version = "27.1-rc.5";
 
   src = fetchFromGitea {
     domain = "git.coffeylabs.org";
     owner = "inbuxa";
     repo = "inbuxa-cli";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-QgXH+RH0hjxtY4NQkL0+1QYf4W2GmgBgtKQGqFIjUoM=";
+    hash = "sha256-qbpsl7jj5hjJx6qrZbQNm90smZ/uHp8/iiaIdA9mseU=";
   };
 
   cargoLock.lockFile = "${finalAttrs.src}/Cargo.lock";
@@ -29,6 +29,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
   buildInputs = [aws-lc];
 
   doCheck = true;
+
+  # The rc.5 test a_stream_that_goes_quiet_errors_instead_of_hanging binds a
+  # TcpListener to 127.0.0.1, which the darwin sandbox profile denies (EPERM).
+  # Allow local networking for this build instead of dropping the sandbox.
+  __darwinAllowLocalNetworking = true;
 
   doInstallCheck = true;
 

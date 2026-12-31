@@ -9,14 +9,14 @@
 }:
 buildNpmPackage (finalAttrs: {
   pname = "inbuxa-webmail";
-  version = "27.1-rc.19";
+  version = "27.1-rc.21";
 
   src = fetchFromGitea {
     domain = "git.coffeylabs.org";
     owner = "inbuxa";
     repo = "inbuxa-webmail";
     rev = "inbuxa-v${finalAttrs.version}";
-    hash = "sha256-MQQDozor2zFSrNGj9oQbuHBkYVuAXpBUVQsOGCxYqI4=";
+    hash = "sha256-c9kWO45R00k7RIIfUN5cA4DImKL6nipS2vYX6hOfVK4=";
   };
 
   patches = [./webmail-nix-fixes.patch];

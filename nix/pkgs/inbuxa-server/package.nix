@@ -25,7 +25,7 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "inbuxa-server";
-  version = "27.1-rc.64";
+  version = "27.1-rc.74";
 
   inherit buildFeatures;
 
@@ -36,7 +36,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     owner = "inbuxa";
     repo = "inbuxa-server";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-wTu0h/prQSJ7DWxGcgUuXqM8qTXHzNewS+/Z35BqW1E=";
+    hash = "sha256-nHaYDMqFJhefz+4tLH6cECri6u2WHA2MKDkFZsMKmPE=";
   };
 
   cargoLock.lockFile = "${finalAttrs.src}/Cargo.lock";

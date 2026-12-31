@@ -5,14 +5,14 @@
 }:
 buildNpmPackage (finalAttrs: {
   pname = "inbuxa-admin";
-  version = "27.1-rc.28";
+  version = "27.1-rc.32";
 
   src = fetchFromGitea {
     domain = "git.coffeylabs.org";
     owner = "inbuxa";
     repo = "inbuxa-admin";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-QS2Ty4b1feV0b0xoljYOWAyeFhRAbqDI6E7EBT/Z81w=";
+    hash = "sha256-ctzNw8rHEoG23uqJEQHGKHJUJbulzz0aP5+JxpeBgCc=";
   };
 
   patches = [./admin-nix-fixes.patch];
